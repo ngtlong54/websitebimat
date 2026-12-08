@@ -2,7 +2,7 @@
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Website bí mật</title>
-<meta name="claude:search" content="Thiệp sinh nhật có màn hình mật khẩu, ảnh và video kỉ niệm.">
+<meta name="claude:search" content="Trang riêng có mật khẩu.">
 <style>
 :root{--bg:#fff0f6;--fg:#7a1f4d;--panel:#fff;--accent:#e64980;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 *{box-sizing:border-box}
@@ -27,7 +27,7 @@ button:disabled{opacity:.4;cursor:default}
 .letter{inset:12px 18px!important;background:#fffdf8;border-radius:8px;display:grid;place-items:center;font:bold 22px cursive;color:#e64980;z-index:1;padding:8px}
 .front{background:#f06595;clip-path:polygon(0 0,50% 55%,100% 0,100% 100%,0 100%);z-index:2;border-radius:0 0 8px 8px}
 .flap{background:#e64980;clip-path:polygon(0 0,100% 0,50% 58%);transform-origin:top;z-index:3}
-.seal{inset:auto!important;left:calc(50% - 24px);top:42%;font-size:40px;z-index:4}
+/*FIX-V2*/.env>.seal{inset:42% 0 auto 0;text-align:center;font-size:40px;line-height:1;z-index:4}
 .fold{position:relative;width:min(92vw,460px);height:min(70vh,640px);transform-style:preserve-3d}
 .fold>*{position:absolute;inset:0}
 .fold .top{clip-path:inset(0 0 50% 0);transform-origin:50% 50%;backface-visibility:hidden}
@@ -238,39 +238,10 @@ $('limg').onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=awa
 $('lclear').onclick=()=>setSite('img',null);
 </script><!--HPBD-START-->
 <style>
-:root,:root[data-theme=dark],:root:not([data-theme=light]){--bg:#fff0f6;--fg:#7a1f4d;--panel:#fff;--accent:#e64980;color-scheme:light}
 body{min-height:100vh;background:linear-gradient(160deg,#ffe3ef,#fff4d6 50%,#e5f0ff) fixed}
-#login{position:relative;z-index:1;margin-top:16vh;padding:24px;border-radius:20px;background:#fffc;box-shadow:0 10px 40px #e6498040}
+#login{margin-top:16vh;padding:24px;border-radius:20px;background:#fffc;box-shadow:0 10px 40px #0002}
 #login h1{margin:0}
 #login button{background:#e64980;color:#fff;font-weight:bold}
-#title::before,#title::after{content:" 🎉 "}
-body:has(#login:not([hidden]))::before{content:"";position:fixed;inset:0;pointer-events:none;
- background-image:radial-gradient(circle,#ff6b9d 5px,transparent 6px),radial-gradient(circle,#ffc233 4px,transparent 5px),radial-gradient(circle,#4dabf7 4px,transparent 5px),radial-gradient(circle,#69db7c 3px,transparent 4px);
- background-size:200px 200px;background-position:20px 30px,90px 120px,160px 60px,50px 170px;animation:confetti 8s linear infinite}
-@keyframes confetti{to{background-position:20px 230px,90px 320px,160px 260px,50px 370px}}
-@media(prefers-reduced-motion:reduce){body::before{animation:none!important}}
-.viewer{background:linear-gradient(160deg,#ffe3ef,#fff4d6 50%,#e5f0ff) fixed}
-#hpbd-top,#hpbd-deco{display:none}
-body:has(#login:not([hidden])) #hpbd-top{display:block}
-body:has(#login:not([hidden])) #hpbd-deco{display:block}
-#hpbd-top{text-align:center}
-#hpbd-top div{font-size:44px}
-#hpbd-top p{margin:4px 0;font:bold 26px cursive;color:#e64980;text-shadow:0 2px 0 #fff}
-#hpbd-deco{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-#hpbd-deco span{position:absolute;font-size:clamp(32px,8vw,72px);animation:hpbd 3s ease-in-out infinite alternate}
-@keyframes hpbd{to{transform:translateY(-20px) rotate(8deg)}}
-@media(prefers-reduced-motion:reduce){#hpbd-deco span{animation:none}}
 </style>
-<div id="hpbd-deco" aria-hidden="true">
-<span style="left:5%;top:8%">🎈</span><span style="right:6%;top:12%;animation-delay:.5s">🎁</span>
-<span style="left:8%;top:45%;animation-delay:1s">🎉</span><span style="right:8%;top:48%;animation-delay:1.5s">🎈</span>
-<span style="left:12%;bottom:7%;animation-delay:.8s">🎂</span><span style="right:12%;bottom:8%;animation-delay:.2s">🥳</span>
-</div>
-<script>
-(()=>{const f=document.getElementById('login'),top=document.createElement('div');
-top.id='hpbd-top';top.innerHTML='<div>🎈🎂🎈</div><p>Chúc mừng sinh nhật!</p>';f.prepend(top);
-const h=f.querySelector('h1'),fix=()=>{if(h.textContent==='Slide của Linh')h.textContent='Website bí mật'};
-new MutationObserver(fix).observe(h,{childList:true});fix()})();
-</script>
 <!--HPBD-END-->
 </body></html>
