@@ -87,7 +87,7 @@ $('login').onsubmit=async e=>{e.preventDefault();const p=$('pw').value;$('err').
  try{await setPersistence(auth,inMemoryPersistence);let email,last;
   for(const m of [$('email').value.trim().toLowerCase()].filter(x=>x in ACCOUNTS)){try{await signInWithEmailAndPassword(auth,m,p);email=m;break}catch(x){last=x;if(x.code!='auth/invalid-credential')break}}
   if(!email)throw last||new Error('Sai email hoặc mật khẩu');
-  admin=email==ADMIN;$('tabs').hidden=$('tools').hidden=!admin;
+  admin=email==ADMIN;$('tabs').hidden=!admin;
   await load(ACCOUNTS[email]||'linh1')}
  catch(x){return $('err').textContent='Không đăng nhập được: '+(x.code||x.message)}
  $('pw').value=$('err').textContent='';$('login').hidden=true;$('app').hidden=false};
@@ -99,7 +99,7 @@ $('bg').oninput=e=>{meta.bg=$('stage').style.background=e.target.value;later()};
 const step=d=>{cur=(cur+d+slides.length)%slides.length;render()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('play2').onclick=()=>$('stage').requestFullscreen?.();
-$('out').onclick=async()=>{if(timer)save();await queue;user=null;admin=false;await signOut(auth);slides=[[]];$('stage').innerHTML='';$('title').textContent='';$('app').hidden=true;$('login').hidden=false};
+$('out').onclick=async()=>{if(timer)save();await queue;user=null;admin=false;await signOut(auth);document.body.classList.remove('viewer');slides=[[]];$('stage').innerHTML='';$('title').textContent='';$('app').hidden=true;$('login').hidden=false};
 
 function render(){sel=null;urls.forEach(URL.revokeObjectURL);urls=[];$('stage').innerHTML='';
  slides[cur].filter(o=>o.t!='tr').forEach(o=>{const el=document.createElement('div');el.className='el';
