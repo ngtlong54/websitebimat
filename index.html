@@ -102,7 +102,7 @@ const pages=()=>[card.first,...card.memories,card.end];
 
 const urls=new Map();
 const src=v=>{if(!(v instanceof Blob))return v;if(!urls.has(v))urls.set(v,URL.createObjectURL(v));return urls.get(v)};
-const mediaEl=p=>p.type=='video'?el('video',{src:src(p.media),controls:true,playsInline:true,preload:'metadata'}):el('img',{src:src(p.media),alt:''});
+const mediaEl=p=>p.type=='video'?el('video',{src:src(p.media),controls:true,playsInline:true,preload:'metadata',loop:!!p.loop}):el('img',{src:src(p.media),alt:''});
 const fmt=d=>d?d.split('-').reverse().join('/'):'';
 function cardEl(p){const c=el('div',{className:'card'},el('h2',{textContent:p.head||''}));
  if(p.date)c.append(el('div',{className:'date',textContent:fmt(p.date)}));
@@ -118,7 +118,7 @@ function home(){$('scene').replaceChildren();view('home');
   el('b',{textContent:i+1}),el('span',{textContent:p.head||'Trang '+(i+1)}))))}
 
 function page(i){const n=pages().length;pos=Math.max(0,Math.min(n-1,i));
- const c=cardEl(pages()[pos]);$('scene').replaceChildren(c);
+ const c=cardEl(pages()[pos]);$('scene').replaceChildren(c);autoplay();
  c.animate([{opacity:0,transform:'translateY(24px) rotate(-2deg)'},{opacity:1,transform:'none'}],{duration:450,easing:'ease'});
  $('nav').hidden=false;$('count').textContent=(pos+1)+' / '+n;
  $('prev').disabled=pos==0;$('next').disabled=!full&&pos==n-1;
@@ -184,7 +184,7 @@ function form(p,i){const n=pages().length,f=el('fieldset');
  if(p.media)f.append(mediaEl(p),el('button',{textContent:'Bỏ ảnh/video',onclick:()=>{delete p.media;delete p.type;touch();forms()}}));
  const file=el('input',{type:'file',accept:'image/*,video/*'});
  file.onchange=()=>{const x=file.files[0];if(!x)return;p.media=x;p.type=x.type.startsWith('video')?'video':'image';touch();forms()};
- f.append(el('label',{},'Ảnh hoặc video',file));
+ f.append(el('label',{},'Ảnh hoặc video',file),...linkFields(p));
  if(i>0&&i<n-1){const j=i-1,m=card.memories;
   const move=d=>{[m[j],m[j+d]]=[m[j+d],m[j]];touch();forms()};
   f.append(el('div',{className:'bar'},
@@ -192,6 +192,28 @@ function form(p,i){const n=pages().length,f=el('fieldset');
    el('button',{textContent:'↓ Xuống',disabled:j==m.length-1,onclick:()=>move(1)}),
    el('button',{textContent:'🗑 Xóa trang',onclick:()=>{if(confirm('Xóa trang này?')){m.splice(j,1);touch();forms()}}})))}
  return f}
+/*LINK-V4*/
+function ghUrl(s){s=s.trim();
+ const m=s.match(/^https:\/\/(?:github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)|raw\.githubusercontent\.com\/([^/]+)\/([^/]+))\/(?:refs\/heads\/)?([^/]+)\/([^?#]+)/);
+ if(!m)return s;
+ const user=m[1]||m[3],repo=m[2]||m[4],branch=m[5],file=m[6];
+ // file nằm trong chính repo của web: dùng đường dẫn GitHub Pages để video phát ổn định hơn
+ if(location.host==user.toLowerCase()+'.github.io'&&location.pathname.startsWith('/'+repo+'/')&&['main','master'].includes(branch))return '/'+repo+'/'+file;
+ return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${file}`}
+function linkFields(p){const out=[];
+ const input=el('input',{type:'text',placeholder:'https://github.com/ten/repo/blob/main/video.mp4'});
+ const add=el('button',{type:'button',textContent:'Dùng link này',onclick:()=>{
+  const url=ghUrl(input.value),name=url.split(/[?#]/)[0];
+  const type=/\.(mp4|webm|mov|m4v|ogv)$/i.test(name)?'video':/\.(jpe?g|png|gif|webp|avif|svg)$/i.test(name)?'image':'';
+  if(!type)return say('Link phải kết thúc bằng đuôi ảnh (.jpg, .png…) hoặc video (.mp4, .webm…).');
+  p.media=url;p.type=type;touch();forms()}});
+ out.push(el('label',{},'Hoặc dán link GitHub',input),add);
+ if(p.media&&p.type=='video'){const s=el('select',{},el('option',{value:'',textContent:'Bấm play mới phát'}),el('option',{value:'1',textContent:'Tự phát và lặp lại (loop)'}));
+  s.value=p.loop?'1':'';s.onchange=()=>{p.loop=!!s.value;touch();forms()};
+  out.push(el('label',{},'Kiểu phát video',s))}
+ return out}
+function autoplay(){const v=$('scene').querySelector('video');if(!v||!v.loop)return;
+ v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
 function forms(){const name=el('fieldset',{},field(card,'name','Tên người nhận'));$('forms').replaceChildren(name,...pages().map(form))}
 $('edit').onclick=()=>{view('editor');forms()};
 $('addPage').onclick=()=>{card.memories.push(memory());touch();forms()};
