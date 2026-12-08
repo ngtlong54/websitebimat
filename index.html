@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trang web bí mật</title>
+<meta name="claude:search" content="Trình tạo slide có màn hình mật khẩu. Chèn chữ, ảnh, video và nhập file PowerPoint, lưu trong trình duyệt.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#eef0fa;--fg:#22254a;--panel:#fff;--accent:#4b49c6;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15162b;--fg:#e9eaff;--panel:#222446;--accent:#8e8cff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15162b;--fg:#e9eaff;--panel:#222446;--accent:#8e8cff;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+[hidden]{display:none!important}
+button,input,.btn{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--panel);color:var(--fg);cursor:pointer}
+#login{max-width:320px;margin:20vh auto;padding:16px;display:grid;gap:12px;text-align:center}
+#app{max-width:1000px;margin:auto;padding:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+#stage{position:relative;aspect-ratio:16/9;background:#fff;color:#111;overflow:hidden;container-type:inline-size;box-shadow:0 4px 20px #0003}
+#stage:fullscreen{width:min(100vw,177.78vh);margin:auto}
+.el{position:absolute;border:1px dashed transparent}
+.el.sel{border-color:var(--accent)}
+.el>img,.el>video,.el>div{width:100%;height:100%;object-fit:contain}
+.el>div{white-space:pre-wrap;overflow:hidden;outline:none}
+.grip{position:absolute;top:0;left:0;background:var(--accent);color:#fff;padding:2px 8px;cursor:move;touch-action:none;display:none}
+.size{top:auto;left:auto;bottom:0;right:0;cursor:nwse-resize}
+.sel .grip{display:block}
+#thumbs button.on{background:var(--accent);color:#fff}
+#app{max-width:1400px}
+#ribbon .bar{background:var(--panel);padding:8px;margin:0}
+#work{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;margin-top:10px;align-items:start}
+#work #thumbs{flex-direction:column;flex-wrap:nowrap;max-height:70vh;overflow:auto}
+#thumbs button{aspect-ratio:16/9;flex:none}
+.viewer{background:#000}
+.viewer #app{padding:0;max-width:none;height:100%;min-height:100vh;display:grid;place-items:center}
+.viewer #app>:not(#work):not(#out),.viewer #thumbs{display:none!important}
+.viewer #work{display:block;margin:0;width:min(100vw,177.78vh)}
+.viewer #out{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));opacity:.6}
+</style></head><body>
+<form id="login">
+<h1>Slide của Linh</h1>
+<input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required>
+<input id="pw" type="password" placeholder="Nhập mật khẩu" aria-label="Mật khẩu" required>
+<button>Mở slide</button><div id="err" role="alert"></div>
+</form>
+<main id="app" hidden>
+<h2 id="title"></h2>
+<div class="bar" id="tabs" hidden><button data-k="linh1">Slide của (1) Mỹ Linh</button><button data-k="linh2">Slide của (2) Thục Linh</button>
+<label>Tiêu đề <input id="tt"></label><label>Màu nền slide <input id="bg" type="color" value="#ffffff"></label></div>
+<div class="bar"><button id="prev">Trước</button><button id="next">Sau</button><button id="play2">Trình chiếu</button><button id="out">Khóa</button></div>
+<div class="bar" id="tools">
+<button id="addText">Thêm chữ</button>
+<label class="btn">Thêm ảnh/video<input id="media" type="file" accept="image/*,video/*" hidden></label>
+<label class="btn">Nhập PowerPoint<input id="ppt" type="file" accept=".pptx" hidden></label>
+<button id="del">Xóa mục chọn</button>
+<button id="addSlide">Thêm slide</button>
+<button id="delSlide">Xóa slide</button>
+</div>
+<div id="stage"></div>
+<p id="msg" role="status"></p>
+<div class="bar" id="thumbs"></div>
+</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,signOut,setPersistence,inMemoryPersistence}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getDatabase,ref as dbRef,get,set}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import{getStorage,ref,uploadBytes,getDownloadURL}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+const app=initializeApp({apiKey:"AIzaSyA4QdNO2YkCHW5aE053pAoFVUZzAA0XGxI",authDomain:"websitebimat.firebaseapp.com",projectId:"websitebimat",databaseURL:"https://websitebimat-default-rtdb.asia-southeast1.firebasedatabase.app/",storageBucket:"websitebimat.firebasestorage.app",messagingSenderId:"1093609092852",appId:"1:1093609092852:web:68c772b21b7815e1d310a1"});
+const auth=getAuth(app),rtdb=getDatabase(app),st=getStorage(app);
+const $=id=>document.getElementById(id);
+const ADMIN='nguyentienlong@websitebimat.vn';
+const ACCOUNTS={'ngomylinh@websitebimat.vn':'linh1','ngothuclinh@websitebimat.vn':'linh2',[ADMIN]:null};
+let admin=false,meta={title:'',bg:'#ffffff'},user,queue=Promise.resolve(),slides,cur=0,sel=null,urls=[],timer;
+const say=t=>$('msg').textContent=t;
+function save(){clearTimeout(timer);timer=null;if(!user)return queue;
+ const uid=user,data=slides,info=meta;if(!admin)return queue;say('Đang lưu…');
+ return queue=queue.then(async()=>{let o;
+  while((o=data.flat().find(i=>i.v instanceof Blob))){const r=ref(st,'users/'+uid+'/'+crypto.randomUUID());await uploadBytes(r,o.v,{contentType:o.v.type});o.v=await getDownloadURL(r)}
+  await set(dbRef(rtdb,'decks/'+uid),{data:JSON.stringify(data),title:info.title,bg:info.bg});say('Đã lưu')
+ }).catch(e=>say('Không lưu được: '+(e.code||e.message)))}
+const later=()=>{clearTimeout(timer);timer=setTimeout(save,400)};
+
+async function load(key){
+ const v=(await get(dbRef(rtdb,'decks/'+key))).val()||{};
+ slides=v.data?JSON.parse(v.data):[[]];meta={title:v.title||'',bg:v.bg||'#ffffff'};user=key;cur=0;
+ $('title').textContent=$('tt').value=meta.title;$('bg').value=meta.bg;$('stage').style.background=meta.bg;
+ document.querySelectorAll('[data-k]').forEach(b=>b.style.fontWeight=b.dataset.k==key?'bold':'normal');render()}
+$('login').onsubmit=async e=>{e.preventDefault();const p=$('pw').value;$('err').textContent='Đang mở…';
+ try{await setPersistence(auth,inMemoryPersistence);let email,last;
+  for(const m of [$('email').value.trim().toLowerCase()].filter(x=>x in ACCOUNTS)){try{await signInWithEmailAndPassword(auth,m,p);email=m;break}catch(x){last=x;if(x.code!='auth/invalid-credential')break}}
+  if(!email)throw last||new Error('Sai email hoặc mật khẩu');
+  admin=email==ADMIN;$('tabs').hidden=$('tools').hidden=!admin;
+  await load(ACCOUNTS[email]||'linh1')}
+ catch(x){return $('err').textContent='Không đăng nhập được: '+(x.code||x.message)}
+ $('pw').value=$('err').textContent='';$('login').hidden=true;$('app').hidden=false};
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{$('app').inert=true;
+ try{if(timer)save();await queue;await load(b.dataset.k)}catch(x){say('Không mở được: '+(x.code||x.message))}
+ $('app').inert=false});
+$('tt').oninput=e=>{meta.title=$('title').textContent=e.target.value;later()};
+$('bg').oninput=e=>{meta.bg=$('stage').style.background=e.target.value;later()};
+const step=d=>{cur=(cur+d+slides.length)%slides.length;render()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('play2').onclick=()=>$('stage').requestFullscreen?.();
+$('out').onclick=async()=>{if(timer)save();await queue;user=null;admin=false;await signOut(auth);slides=[[]];$('stage').innerHTML='';$('title').textContent='';$('app').hidden=true;$('login').hidden=false};
+
+function render(){sel=null;urls.forEach(URL.revokeObjectURL);urls=[];$('stage').innerHTML='';
+ slides[cur].filter(o=>o.t!='tr').forEach(o=>{const el=document.createElement('div');el.className='el';
+  Object.assign(el.style,{left:o.x+'%',top:o.y+'%',width:o.w+'%',height:o.h+'%'});
+  let c;
+  if(o.t=='text'){c=document.createElement('div');if(admin)c.contentEditable='plaintext-only';c.textContent=o.v;c.style.fontSize=(o.s||3)+'cqw';c.oninput=()=>{o.v=c.innerText;later()}}
+  else{c=document.createElement(o.t=='img'?'img':'video');c.controls=true;if(o.v instanceof Blob){const u=URL.createObjectURL(o.v);urls.push(u);c.src=u}else c.src=o.v;c.draggable=false}
+  el.append(c);
+  el.onpointerdown=()=>{document.querySelectorAll('.sel').forEach(n=>n.classList.remove('sel'));el.classList.add('sel');sel=o};
+  for(const size of admin?[false,true]:[]){const g=document.createElement('span');g.className='grip'+(size?' size':'');g.textContent=size?'⤡':'✥';
+   g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,a={...o},r=$('stage').getBoundingClientRect();
+    g.onpointermove=m=>{const dx=(m.clientX-sx)/r.width*100,dy=(m.clientY-sy)/r.height*100;
+     if(size){o.w=Math.max(8,a.w+dx);o.h=Math.max(8,a.h+dy);el.style.width=o.w+'%';el.style.height=o.h+'%'}
+     else{o.x=a.x+dx;o.y=a.y+dy;el.style.left=o.x+'%';el.style.top=o.y+'%'}};
+    g.onpointerup=g.onpointercancel=()=>{g.onpointermove=null;save()}};
+   el.append(g)}
+  $('stage').append(el)});
+ $('thumbs').innerHTML='';
+ slides.forEach((_,i)=>{const b=document.createElement('button');b.textContent=i+1;if(i==cur)b.className='on';b.onclick=()=>{cur=i;render()};$('thumbs').append(b)})}
+const change=()=>{render();save()};
+$('addText').onclick=()=>{slides[cur].push({t:'text',v:'Nhập chữ ở đây',x:20,y:40,w:60,h:15});change()};
+$('media').onchange=e=>{const f=e.target.files[0];if(!f)return;slides[cur].push({t:f.type.startsWith('video')?'vid':'img',v:f,x:20,y:15,w:60,h:70});e.target.value='';change()};
+$('del').onclick=()=>{if(!sel)return say('Hãy bấm chọn một mục trước.');slides[cur].splice(slides[cur].indexOf(sel),1);change()};
+$('addSlide').onclick=()=>{slides.splice(++cur,0,[]);change()};
+let armed=0;
+$('delSlide').onclick=()=>{if(Date.now()-armed>3000){armed=Date.now();return say('Bấm "Xóa slide" lần nữa để xác nhận.')}armed=0;slides.splice(cur,1);if(!slides.length)slides=[[]];cur=Math.min(cur,slides.length-1);change()};
+$('stage').onclick=e=>{if(document.fullscreenElement&&e.target==$('stage')){cur=(cur+1)%slides.length;render()}};
+document.onkeydown=e=>{if(!document.fullscreenElement)return;const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){cur=(cur+d+slides.length)%slides.length;render()}};
+
+const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',svg:'image/svg+xml',webp:'image/webp',mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quicktime'};
+$('ppt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const owner=user;say('Đang nhập PowerPoint…');
+ try{const z=await JSZip.loadAsync(f);
+  const xml=async p=>new DOMParser().parseFromString(await z.file(p).async('string'),'application/xml');
+  const all=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+  const rels=async p=>Object.fromEntries(all(await xml(p),'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+  const path=t=>t.startsWith('/')?t.slice(1):('ppt/slides/'+t).replace('slides/../','');
+  const pres=await xml('ppt/presentation.xml'),sz=all(pres,'sldSz')[0],W=+sz.getAttribute('cx'),H=+sz.getAttribute('cy');
+  const pr=await rels('ppt/_rels/presentation.xml.rels'),out=[];
+  for(const id of all(pres,'sldId')){
+   const name='ppt/'+pr[id.getAttribute('r:id')].replace(/^\/ppt\//,'');
+   const doc=await xml(name),rl=await rels(name.replace('slides/','slides/_rels/')+'.rels'),items=[];let row=0;
+   for(const n of all(doc,'*').filter(n=>['sp','pic','graphicFrame'].includes(n.localName))){
+    const off=all(n,'off')[0],ext=all(n,'ext').find(x=>x.hasAttribute('cx'));
+    const box=off&&ext?{x:off.getAttribute('x')/W*100,y:off.getAttribute('y')/H*100,w:ext.getAttribute('cx')/W*100,h:ext.getAttribute('cy')/H*100}:{x:5,y:5+(row++)*22,w:90,h:20};
+    if(n.localName=='pic'){
+     const v=all(n,'videoFile')[0],b=all(n,'blip')[0];
+     const rid=v?v.getAttribute('r:link'):b?.getAttribute('r:embed'),target=rl[rid];if(!target)continue;
+     const file=z.file(path(target)),type=MIME[target.split('.').pop().toLowerCase()];if(!file||!type)continue;
+     items.push({t:type.startsWith('video')?'vid':'img',v:new Blob([await file.async('arraybuffer')],{type}),...box});
+    }else{
+     const text=all(n,'p').filter(p=>p.prefix=='a').map(p=>all(p,'t').map(t=>t.textContent).join('')).join('\n').trim();
+     const pt=all(n,'rPr').map(r=>+r.getAttribute('sz')).find(Boolean)||1800;
+     if(text)items.push({t:'text',v:text,s:pt*127/W*100,...box});
+    }
+   }
+   out.push(items)}
+  if(user!==owner)return;
+  if(!out.length)return say('File này không có slide nào.');
+  const empty=slides.length==1&&!slides[0].length;
+  cur=empty?0:slides.length;slides=empty?out:slides.concat(out);change();say('Đã nhập '+out.length+' slide.');
+ }catch(x){say('Không đọc được file. Hãy chọn file .pptx hợp lệ.')}};
+
+/*PPT-UI*/
+const make=h=>{const t=document.createElement('template');t.innerHTML=h;return t.content};
+const opts=a=>a.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
+const tabNames={home:'Trang chủ',ins:'Chèn',design:'Thiết kế',trans:'Chuyển cảnh',show:'Trình chiếu',lock:'Màn hình khóa'};
+const ribbon=document.createElement('div');ribbon.id='ribbon';
+ribbon.append(make(`<div class="bar">${Object.entries(tabNames).map(([k,n])=>`<button data-tab="${k}">${n}</button>`).join('')}</div>
+<div class="bar" data-p="home"><button id="dup">Nhân đôi slide</button><button id="up">Đưa slide lên</button><button id="down">Đưa slide xuống</button>
+<label>Cỡ chữ <input id="fs" type="number" min="1" max="20" step=".5" value="3" style="width:70px"></label><label>Màu <input id="fc" type="color"></label>
+<select id="ff" aria-label="Phông chữ">${opts([['system-ui','Mặc định'],['Arial','Arial'],['Times New Roman','Times'],['Georgia','Georgia'],['cursive','Viết tay']])}</select>
+<button id="fb">Đậm</button><select id="fa" aria-label="Căn lề">${opts([['left','Căn trái'],['center','Căn giữa'],['right','Căn phải']])}</select><button id="front">Đưa lên trên</button></div>
+<div class="bar" data-p="ins"></div><div class="bar" data-p="design"></div>
+<div class="bar" data-p="trans"><select id="tr" aria-label="Hiệu ứng">${opts([['none','Không'],['fade','Mờ dần'],['push','Đẩy'],['zoom','Phóng to'],['wipe','Quét'],['flip','Lật']])}</select>
+<label>Giây <input id="td" type="number" min=".2" max="3" step=".1" value=".6" style="width:70px"></label><button id="tall">Áp dụng tất cả</button><button id="tview">Xem thử</button></div>
+<div class="bar" data-p="show"></div>
+<div class="bar" data-p="lock"><label>Tiêu đề <input id="lt"></label><label>Màu nền <input id="lbg" type="color" value="#eef0fa"></label><label>Màu chữ <input id="lfg" type="color" value="#22254a"></label><label>Màu nút <input id="lbt" type="color" value="#ffffff"></label>
+<label class="btn">Ảnh nền<input id="limg" type="file" accept="image/*" hidden></label><button id="lclear">Bỏ ảnh nền</button></div>`));
+$('app').prepend(ribbon);
+const pane=k=>ribbon.querySelector(`[data-p="${k}"]`);
+const label=id=>$(id).closest('label');
+pane('home').prepend($('addSlide'),$('delSlide'),$('del'));
+pane('ins').append($('addText'),label('media'),label('ppt'));
+pane('design').append(label('tt'),label('bg'));
+pane('show').append($('prev'),$('next'),$('play2'));
+$('tools').remove();
+const work=document.createElement('div');work.id='work';work.append($('thumbs'),$('stage'));$('msg').before(work);
+$('app').append($('out'));$('out').textContent='Về màn hình khóa';
+const tab=k=>ribbon.querySelectorAll('[data-p]').forEach(p=>p.hidden=p.dataset.p!=k);
+ribbon.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));tab('home');
+
+const trOf=()=>slides[cur].find(o=>o.t=='tr')||{v:'none',d:.6};
+function play(){const t=trOf(),k={fade:[{opacity:0},{opacity:1}],push:[{transform:'translateX(100%)'},{transform:'none'}],zoom:[{transform:'scale(.3)',opacity:0},{transform:'none',opacity:1}],wipe:[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],flip:[{transform:'rotateY(90deg)'},{transform:'none'}]}[t.v];
+ if(k)$('stage').animate(k,{duration:t.d*1000,easing:'ease'})}
+const style=(c,o)=>Object.assign(c.style,{fontSize:(o.s||3)+'cqw',color:o.c||'',fontFamily:o.f||'',fontWeight:o.b?'bold':'',textAlign:o.a||''});
+const base=render;let shown;
+render=()=>{base();document.body.classList.toggle('viewer',!admin);
+ const items=slides[cur].filter(o=>o.t!='tr');
+ [...$('stage').children].forEach((el,i)=>{const o=items[i];if(o.t=='text')style(el.firstChild,o);el.addEventListener('pointerdown',()=>{if(o.t=='text'){$('fs').value=o.s||3;$('fc').value=o.c||'#111111';$('ff').value=o.f||'system-ui';$('fa').value=o.a||'left'}})});
+ $('tr').value=trOf().v;$('td').value=trOf().d;
+ const id=user+':'+cur;if(id!=shown){shown=id;if(!admin||document.fullscreenElement)play()}};
+const format=(key,val)=>{const c=document.querySelector('.el.sel>div');if(!sel||sel.t!='text'||!c)return say('Hãy chọn một ô chữ trước.');sel[key]=val;style(c,sel);later()};
+$('fs').oninput=e=>format('s',+e.target.value||3);$('fc').oninput=e=>format('c',e.target.value);$('ff').onchange=e=>format('f',e.target.value);
+$('fa').onchange=e=>format('a',e.target.value);$('fb').onclick=()=>format('b',!sel?.b);
+$('front').onclick=()=>{if(!sel)return;const a=slides[cur];a.push(...a.splice(a.indexOf(sel),1));change()};
+$('dup').onclick=()=>{slides.splice(cur+1,0,slides[cur].map(o=>({...o})));cur++;change()};
+const move=d=>{const j=cur+d;if(j<0||j>=slides.length)return;[slides[cur],slides[j]]=[slides[j],slides[cur]];cur=j;change()};
+$('up').onclick=()=>move(-1);$('down').onclick=()=>move(1);
+const setTr=a=>{const i=a.findIndex(o=>o.t=='tr');if(i>=0)a.splice(i,1);a.push({t:'tr',v:$('tr').value,d:+$('td').value||.6})};
+$('tr').onchange=$('td').onchange=()=>{setTr(slides[cur]);save();play()};
+$('tall').onclick=()=>{slides.forEach(setTr);save();say('Đã áp dụng cho tất cả slide.')};
+$('tview').onclick=play;
+
+const go=d=>{const j=cur+d;if(j>=0&&j<slides.length){cur=j;render()}};
+const showing=()=>user&&(!admin||document.fullscreenElement);
+$('stage').onclick=e=>{if(showing()&&!e.target.closest('video'))go(1)};
+$('stage').oncontextmenu=e=>{if(showing()){e.preventDefault();go(-1)}};
+document.onkeydown=e=>{const d={ArrowLeft:1,ArrowRight:-1}[e.key];if(d&&showing()){e.preventDefault();go(d)}};
+
+let site={};
+function applySite(){const l=$('login');$('lt').value=l.querySelector('h1').textContent=site.title??'Slide của Linh';
+ document.body.style.background=!l.hidden?(site.img?`center/cover url("${site.img}")`:site.bg||''):'';
+ l.style.color=site.fg||'';l.querySelectorAll('input,button').forEach(n=>n.style.background=site.bt||'');
+ for(const [id,k] of [['lbg','bg'],['lfg','fg'],['lbt','bt']])if(site[k])$(id).value=site[k]}
+new MutationObserver(applySite).observe($('login'),{attributes:true,attributeFilter:['hidden']});
+get(dbRef(rtdb,'site')).then(v=>{site=v.val()||{};applySite()}).catch(()=>{});
+const setSite=(k,v)=>{site[k]=v;applySite();set(dbRef(rtdb,'site'),site).then(()=>say('Đã lưu màn hình khóa')).catch(e=>say('Không lưu được: '+e.code))};
+$('lt').onchange=e=>setSite('title',e.target.value);
+for(const [id,k] of [['lbg','bg'],['lfg','fg'],['lbt','bt']])$(id).onchange=e=>setSite(k,e.target.value);
+$('limg').onchange=async e=>{const file=e.target.files[0];if(!file)return;const im=await createImageBitmap(file),r=Math.min(1,1600/im.width),c=document.createElement('canvas');c.width=im.width*r;c.height=im.height*r;c.getContext('2d').drawImage(im,0,0,c.width,c.height);setSite('img',c.toDataURL('image/jpeg',.75));e.target.value=''};
+$('lclear').onclick=()=>setSite('img',null);
+</script></body></html>
