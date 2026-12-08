@@ -3,10 +3,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Website bí mật</title>
 <meta name="claude:search" content="Trang riêng có mật khẩu.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap">
 <style>
 :root{--bg:#fff0f6;--fg:#7a1f4d;--panel:#fff;--accent:#e64980;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif,'Noto Color Emoji'}
 [hidden]{display:none!important}
 button,input,textarea,.btn{font:inherit;padding:8px 14px;border-radius:10px;border:1px solid var(--accent);background:var(--panel);color:var(--fg)}
 button,.btn{cursor:pointer}
@@ -15,7 +16,7 @@ button:disabled{opacity:.4;cursor:default}
 #app{max-width:900px;margin:auto;padding:12px;text-align:center}
 .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:10px 0}
 .card{width:min(92vw,460px);height:min(70vh,640px);background:#fffdf8;color:#7a1f4d;border:8px solid #ffd6e7;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 30px #7a1f4d33;overflow:hidden}
-.card h2{margin:0;font:bold 26px cursive;color:#e64980}
+.card h2{margin:0;font:bold 26px cursive,'Noto Color Emoji';color:#e64980}
 .card .date{font-weight:bold}
 .card img,.card video{flex:1;min-height:0;width:100%;object-fit:contain}
 .card p{margin:auto 0;white-space:pre-wrap;overflow:auto;max-height:40%;flex:none;font-size:18px}
@@ -24,10 +25,10 @@ button:disabled{opacity:.4;cursor:default}
 .env{position:relative;width:min(80vw,340px);height:min(52vw,220px);margin-top:80px;cursor:pointer;perspective:900px}
 .env>*{position:absolute;inset:0}
 .back{background:#d6336c;border-radius:8px}
-.letter{inset:12px 18px!important;background:#fffdf8;border-radius:8px;display:grid;place-items:center;font:bold 22px cursive;color:#e64980;z-index:1;padding:8px}
+.letter{inset:12px 18px!important;background:#fffdf8;border-radius:8px;display:grid;place-items:center;font:bold 22px cursive,'Noto Color Emoji';color:#e64980;z-index:1;padding:8px}
 .front{background:#f06595;clip-path:polygon(0 0,50% 55%,100% 0,100% 100%,0 100%);z-index:2;border-radius:0 0 8px 8px}
 .flap{background:#e64980;clip-path:polygon(0 0,100% 0,50% 58%);transform-origin:top;z-index:3}
-/*FIX-V2*/.env>.seal{inset:42% 0 auto 0;text-align:center;font-size:40px;line-height:1;z-index:4}
+/*FIX-V2*/.env>.seal{inset:42% 0 auto 0;text-align:center;font-family:'Noto Color Emoji',sans-serif;font-size:40px;line-height:1;z-index:4}
 .fold{position:relative;width:min(92vw,460px);height:min(70vh,640px);transform-style:preserve-3d}
 .fold>*{position:absolute;inset:0}
 .fold .top{clip-path:inset(0 0 50% 0);transform-origin:50% 50%;backface-visibility:hidden}
