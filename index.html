@@ -91,7 +91,7 @@ fieldset img,fieldset video{max-width:100%;max-height:180px;justify-self:start}
 <h1 id="title"></h1>
 <section id="home">
  <div class="bar" id="people" hidden><button data-k="linh1">(1) Mỹ Linh</button><button data-k="linh2">(2) Thục Linh</button></div>
- <div class="bar"><button id="replay">✉️ Chiếu lại từ đầu</button><button id="edit" hidden>✏️ Chỉnh sửa</button><button id="out">🔒 Khóa</button></div>
+ <div class="bar"><button id="replay">✉️ Chiếu lại từ đầu</button><button id="edit" hidden>✏️ Chỉnh sửa</button><button id="editHelp" type="button" class="ibtn" hidden title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button><button id="out">🔒 Khóa</button></div>
  <p>Hoặc chọn một trang để xem:</p>
  <div id="grid"></div>
 </section>
@@ -100,17 +100,17 @@ fieldset img,fieldset video{max-width:100%;max-height:180px;justify-self:start}
  <div class="bar" id="nav"><button id="prev">← Trước</button><span id="count"></span><button id="next">Sau →</button><button id="home2">Trang chính</button><button id="auto" type="button">▶ Tự chiếu</button></div>
 </section>
 <section id="editor" hidden>
- <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Xong</button></div>
+ <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Xong</button><button type="button" class="ibtn" id="editHelp2" title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button></div>
  <div id="forms"></div>
  <button id="addPage">➕ Thêm trang kỉ niệm</button>
- <fieldset><legend>Màn hình khóa</legend>
+ <details class="cxe-adv" style="margin:12px 0"><summary>🔐 Màn hình khóa (ít khi cần sửa)</summary><fieldset><legend>Màn hình khóa</legend>
   <label>Tiêu đề <input id="lt"></label>
   <label>Màu nền <input id="lbg" type="color" value="#eef0fa"></label>
   <label>Màu chữ <input id="lfg" type="color" value="#22254a"></label>
   <label>Màu nút <input id="lbt" type="color" value="#ffffff"></label>
   <label>Ảnh nền <input id="limg" type="file" accept="image/*"></label>
   <button id="lclear" type="button">Bỏ ảnh nền</button>
- </fieldset>
+ </fieldset></details>
  <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Xong</button></div>
 </section>
 <p id="msg" role="status"></p>
@@ -157,7 +157,7 @@ function cardEl0(p){const c=el('div',{className:'card'},el('h2',{textContent:p.h
 const view=id=>{for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
 function home(){delete document.documentElement.dataset.run;auto=false;if($('auto')){$('auto').classList.remove('on');$('auto').textContent='▶ Tự chiếu'}$('scene').replaceChildren();view('home');
  $('title').textContent='Rạp phim bí mật';
- $('people').hidden=$('edit').hidden=!admin;
+ $('people').hidden=$('edit').hidden=$('editHelp').hidden=!admin;
  document.querySelectorAll('[data-k]').forEach(b=>b.style.fontWeight=b.dataset.k==key?'bold':'normal');
  $('grid').replaceChildren(...pages().map((p,i)=>el('button',{onclick:()=>{full=false;view('show');page(i)}},
   el('b',{textContent:i+1}),el('span',{textContent:p.head||'Trang '+(i+1)}))));homeFx()}
@@ -291,15 +291,143 @@ const cineKF=a=>{
  if(a=='blur'){f0.filter='blur(20px)';f1.filter='blur(0px)'}
  return[f0,f1]};
 
+/*ZOOM-STEPS-V1*/
+/* zsteps = [{z:mức zoom, x,y:tâm (% ảnh), d:giây chuyển, h:giây giữ yên}] */
+function zoomSteps(it){
+ if(Array.isArray(it.zsteps))return it.zsteps;
+ return it.zoom>1?[{z:it.zoom,x:it.zx??50,y:it.zy??50,d:it.zd||3,h:0}]:[]}
+
+function zoomPlay(n,it){const m=n.firstChild;if(!m)return;
+ const st=it.zsteps.filter(q=>q&&q.z>=1);if(!st.length)return;
+ /* đặt điểm (x,y) vào giữa khung, không để lộ viền trống */
+ const tf=(z,x,y)=>{z=Math.max(1,+z||1);const tx=cl(50-x*z,(1-z)*100,0),ty=cl(50-y*z,(1-z)*100,0);
+  return 'translate('+tx+'%,'+ty+'%) scale('+z+')'};
+ const EASE='cubic-bezier(.45,0,.25,1)';
+ const sg=st.map(q=>({d:Math.max(.1,+q.d||2),h:Math.max(0,+q.h||0),t:tf(q.z,q.x??50,q.y??50)}));
+ const T=sg.reduce((a,q)=>a+q.d+q.h,0);let c=0;
+ const kf=[{offset:0,transform:tf(1,50,50),easing:EASE}];
+ for(const q of sg){c+=q.d;kf.push({offset:c/T,transform:q.t,easing:EASE});
+  if(q.h>0){kf[kf.length-1].easing='linear';c+=q.h;kf.push({offset:c/T,transform:q.t,easing:EASE})}}
+ kf[kf.length-1].offset=1;
+ n.style.overflow='hidden';m.style.transformOrigin='0 0';
+ m.animate(kf,{duration:T*1000*speed,delay:((it.zs??1)+.9)*1000*speed,fill:'forwards'})}
+
+/* ---- Hướng dẫn (nút i) ---- */
+const HELP={
+ admin:['Hướng dẫn chỉnh sửa',[
+  ['Bắt đầu',[
+   'Chọn (1) Mỹ Linh hoặc (2) Thục Linh ở trên cùng để sửa nội dung cho từng người.',
+   'Bấm ✏️ Chỉnh sửa để mở danh sách các trang.',
+   'Mọi thay đổi tự lưu sau khoảng 1 giây. Có thể bấm 💾 Lưu cho chắc, rồi bấm Xong.']],
+  ['Sửa một trang',[
+   'Điền Tiêu đề và Lời nhắn. Chọn Ảnh hoặc video (tải lên hoặc dán link).',
+   '↑ Lên / ↓ Xuống để đổi thứ tự trang, 🗑 Xóa trang để xóa.',
+   '➕ Thêm trang kỉ niệm để thêm trang mới ở cuối.']],
+  ['Bố cục, chữ chạy, zoom',[
+   'Bấm 🎬 Bố cục, chữ chạy & thời gian ở trang muốn chỉnh. Trong màn hình đó có nút i riêng, giải thích chi tiết từng phần.']],
+  ['Mục đã thu gọn cho đỡ rối',[
+   'Tốc độ chiếu và Màn hình khóa nằm trong mục thu gọn, bấm vào tiêu đề để mở khi cần.']]]],
+ cine:['Hướng dẫn Bố cục & thời gian',[
+  ['4 bước nhanh',[
+   '1) Bấm vào chữ/ảnh trong khung hoặc bấm một thanh ở danh sách thời gian để chọn mục. Mục đang chọn có viền vàng.',
+   '2) Kéo mục để đổi vị trí. Kéo ô vuông vàng ở góc dưới phải để đổi độ rộng.',
+   '3) Bên dưới chỉ hiện cài đặt của mục đang chọn: Hiệu ứng xuất hiện và Hiện lúc (giây).',
+   '4) Bấm ▶ Xem thử để xem đúng như lúc chiếu, ■ Dừng xem thử để dừng, ✔ Xong khi hoàn tất (tự lưu).']],
+  ['Thanh thời gian',[
+   'Mỗi thanh là một mục. Thanh càng dài thì mục hiện càng lâu.',
+   'Kéo thanh trượt "Xem tại giây" để xem khung hình ở giây bất kỳ (mục chưa tới giờ sẽ mờ).',
+   'Thời lượng slide: để 0 là tự tính.']],
+  ['Mục Nâng cao',[
+   'Gồm Biến mất lúc, vị trí X/Y, độ rộng chính xác. Thường không cần mở vì đã kéo trực tiếp được.']],
+  ['Thêm chữ / ảnh',[
+   '➕ Thêm chữ: thêm dòng chữ mới. ➕ Ảnh (link) hoặc (tải lên): thêm ảnh phụ. Mục thêm có nút 🗑 Xóa.']],
+  ['Zoom ảnh chính',[
+   'Chọn "Ảnh/Video chính" rồi xem khung 🔍 Zoom ảnh. Bấm i trong khung đó để xem cách zoom nhiều bước.']]]],
+ zoom:['Hướng dẫn Zoom ảnh nhiều bước',[
+  ['Ý tưởng',[
+   'Mỗi bước là một lần zoom tới một vùng của ảnh. Các bước chạy lần lượt, bước sau trượt mượt từ vùng trước sang vùng mới.']],
+  ['Các ô trong mỗi bước',[
+   'Mức zoom: 1 = toàn ảnh (zoom ra), 2 = gấp đôi, 3 = gấp ba.',
+   'Thời gian chuyển: số giây để đi từ trạng thái trước tới bước này.',
+   'Giữ yên sau đó: số giây đứng yên rồi mới sang bước kế tiếp.',
+   'Bắt đầu zoom sau: chờ bao nhiêu giây sau khi ảnh hiện thì mới bắt đầu zoom.']],
+  ['Chọn vùng zoom',[
+   'Bấm trực tiếp lên ảnh nhỏ, hoặc dùng bảng mũi tên chọn nhanh (giữa, góc, cạnh). Khung vàng là phần sẽ nhìn thấy.']],
+  ['Ví dụ: zoom vào giữa rồi trượt ra góc',[
+   'Bước 1: mức 2, vị trí giữa (•), chuyển 2 giây, giữ yên 1 giây.',
+   'Bước 2: mức 2, vị trí góc (↖), chuyển 2 giây.',
+   'Muốn trở lại toàn ảnh: bấm ↩ Zoom ra (thêm bước mức 1).']],
+  ['Lưu ý',[
+   'Ảnh cũ chỉ có 1 lần zoom vẫn chạy bình thường và hiện thành Bước 1.',
+   'Xóa hết các bước thì ảnh không zoom. Bấm ▶ Xem thử để kiểm tra.']]]]};
+
+function helpBox(k){const [t,secs]=HELP[k]||HELP.admin;
+ const close=()=>{document.removeEventListener('keydown',esc,true);ov.remove()};
+ const esc=e=>{if(e.key=='Escape'){e.stopPropagation();close()}};
+ const ov=el('div',{className:'mx-help',onclick:e=>{if(e.target===ov)close()}});
+ document.addEventListener('keydown',esc,true);
+ ov.append(el('div',{},el('h3',{textContent:t}),
+  ...secs.flatMap(([h,ls])=>[el('h4',{textContent:h}),el('ul',{},...ls.map(x=>el('li',{textContent:x})))]),
+  el('div',{className:'bar'},el('button',{type:'button',textContent:'Đã hiểu',onclick:close}))));
+ document.body.append(ov)}
+
+/* ---- Khung chỉnh zoom nhiều bước (trong trình dựng) ---- */
+const zsel={};
+function zoomEditor(p,it,set,upd,panel){
+ const steps=zoomSteps(it);
+ /* chuyển zoom 1 bước cũ sang dạng nhiều bước, chỉ khi admin thật sự sửa */
+ const cur=()=>{if(!Array.isArray(it.zsteps))set(it,{zsteps:zoomSteps(it).map(q=>({...q}))});return it.zsteps};
+ const arr=()=>Array.isArray(it.zsteps)?it.zsteps:steps;
+ const si=Math.min(zsel[it.k]||0,Math.max(0,steps.length-1));zsel[it.k]=si;
+ const S=arr()[si];
+ const where=q=>{const h=q.x<34?'trái':q.x>66?'phải':'',v=q.y<34?'trên':q.y>66?'dưới':'';return(v+(v&&h?'-':'')+h)||'giữa'};
+ const name=(q,i)=>(i+1)+'. '+(q.z<=1?'Zoom ra':'Zoom ×'+q.z+' '+where(q));
+ const im=p.type=='video'?el('video',{src:src(p.media),muted:true,preload:'metadata',playsInline:true}):el('img',{src:src(p.media),alt:''});
+ const box=el('div',{className:'cxe-focus'},im);
+ const draw=()=>{box.querySelectorAll('.cxe-dot,.cxe-win').forEach(x=>x.remove());
+  const A=arr(),q=A[si];if(!q)return;
+  if(q.z>1){const w=100/q.z,l=cl(q.x-w/2,0,100-w),t=cl(q.y-w/2,0,100-w);
+   const win=el('b',{className:'cxe-win'});win.style.cssText='left:'+l+'%;top:'+t+'%;width:'+w+'%;height:'+w+'%';box.append(win)}
+  A.forEach((r,i)=>{const d=el('i',{className:'cxe-dot'+(i==si?' cur':''),textContent:i+1});
+   d.style.left=r.x+'%';d.style.top=r.y+'%';box.append(d)})};
+ draw();
+ const mv=e=>{const r=im.getBoundingClientRect();if(!r.width||!r.height)return;const A=cur(),q=A[si];if(!q)return;
+  q.x=rd(cl((e.clientX-r.left)/r.width*100,0,100));q.y=rd(cl((e.clientY-r.top)/r.height*100,0,100));set(it,{zsteps:A});draw()};
+ box.onpointerdown=e=>{if(!arr().length)return;e.preventDefault();box.setPointerCapture(e.pointerId);mv(e);box.onpointermove=mv;
+  box.onpointerup=box.onpointercancel=()=>{box.onpointermove=box.onpointerup=box.onpointercancel=null;panel()}};
+ const nm=(label,k,step,min)=>{const i=el('input',{type:'number',step,min,value:S?S[k]:0});
+  i.oninput=()=>{const x=parseFloat(i.value);if(isNaN(x))return;const A=cur();A[si][k]=Math.max(min,x);set(it,{zsteps:A});draw()};
+  return el('label',{},label,i)};
+ const commit=(A,sel)=>{set(it,{zsteps:A,zoom:A[0]?A[0].z:1});zsel[it.k]=sel;panel()};
+ const add=o=>{const A=cur().map(q=>({...q})),L=A[A.length-1]||{z:1,x:50,y:50};
+  A.push({z:L.z>1?L.z:1.8,x:L.x,y:L.y,d:2,h:1,...o});commit(A,A.length-1)};
+ const del=()=>{const A=cur().filter((_,i)=>i!=si);commit(A,Math.max(0,si-1))};
+ const pad=el('div',{className:'zs-pad'},...[[8,8,'↖'],[50,8,'↑'],[92,8,'↗'],[8,50,'←'],[50,50,'•'],[92,50,'→'],[8,92,'↙'],[50,92,'↓'],[92,92,'↘']]
+  .map(([x,y,t])=>el('button',{type:'button',textContent:t,title:'Chọn nhanh vị trí',onclick:()=>{const A=cur();A[si].x=x;A[si].y=y;set(it,{zsteps:A});draw();panel()}})));
+ const list=el('div',{className:'zs-list'},...arr().map((q,i)=>el('button',{type:'button',className:i==si?'on':'',textContent:name(q,i),onclick:()=>{zsel[it.k]=i;panel()}})));
+ const zi=el('input',{type:'number',step:.1,min:0,value:it.zs??1});
+ zi.oninput=()=>{const x=parseFloat(zi.value);if(!isNaN(x))set(it,{zs:Math.max(0,x)})};
+ return el('div',{className:'zs-box'},
+  el('div',{className:'zs-head'},el('b',{textContent:'🔍 Zoom ảnh (nhiều bước)'}),
+   el('button',{type:'button',className:'ibtn',textContent:'i',title:'Hướng dẫn zoom',onclick:()=>helpBox('zoom')})),
+  el('p',{className:'cxe-hint',textContent:arr().length?'Mỗi bước = zoom tới 1 vùng; bước sau trượt từ vùng trước sang vùng mới.':'Chưa zoom. Bấm ➕ Thêm bước zoom để bắt đầu.'}),
+  ...(arr().length?[list]:[]),
+  ...(S?[el('p',{className:'cxe-hint',textContent:'Bước '+(si+1)+': bấm lên ảnh để chọn vùng (khung vàng = phần sẽ thấy), hoặc chọn nhanh:'}),box,pad,
+   el('div',{className:'cxe-grid'},nm('Mức zoom (1 = toàn ảnh)','z',.1,1),nm('Thời gian chuyển (giây)','d',.1,.1),nm('Giữ yên sau đó (giây)','h',.1,0),el('label',{},'Bắt đầu zoom sau (giây)',zi))]:[]),
+  el('div',{className:'bar'},
+   el('button',{type:'button',textContent:'➕ Thêm bước zoom',onclick:()=>add({})}),
+   ...(S?[el('button',{type:'button',textContent:'↩ Zoom ra',onclick:()=>add({z:1,x:50,y:50,d:2,h:0})}),el('button',{type:'button',textContent:'🗑 Xóa bước',onclick:del})]:[])))}
+
 function cineIn(n,it,p,D,jobs){const a=it.a||'fade';
  const v=n.querySelector('video');
  if(v){try{v.currentTime=0}catch(x){}if(v.loop)v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
  if(it.kind=='text'&&a=='type'&&!reduce){n.style.opacity=1;const j=typer(n.firstChild);jobs.push(j);j.run();return}
  n.animate(cineKF(a=='type'?'fade':a),{duration:(a=='kenburns'?1000:850)*speed,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
- if(it.k=='media'&&it.zoom>1&&a!='kenburns'&&n.firstChild&&!reduce){const m=n.firstChild;
-  n.style.overflow='hidden';m.style.transformOrigin=(it.zx??50)+'% '+(it.zy??50)+'%';
-  m.animate([{transform:'scale(1)'},{transform:'scale('+it.zoom+')'}],
-   {duration:(it.zd||3)*1000*speed,delay:((it.zs??1)+.9)*1000*speed,easing:'cubic-bezier(.45,0,.25,1)',fill:'forwards'})}
+ if(it.k=='media'&&Array.isArray(it.zsteps)){if(it.zsteps.length&&a!='kenburns'&&n.firstChild&&!reduce)zoomPlay(n,it)}
+  else if(it.k=='media'&&it.zoom>1&&a!='kenburns'&&n.firstChild&&!reduce){const m=n.firstChild;
+   n.style.overflow='hidden';m.style.transformOrigin=(it.zx??50)+'% '+(it.zy??50)+'%';
+   m.animate([{transform:'scale(1)'},{transform:'scale('+it.zoom+')'}],
+    {duration:(it.zd||3)*1000*speed,delay:((it.zs??1)+.9)*1000*speed,easing:'cubic-bezier(.45,0,.25,1)',fill:'forwards'})}
  if(a=='kenburns'&&n.firstChild)n.firstChild.animate([{transform:'scale(1)'},{transform:'scale(1.14)'}],
   {duration:Math.max(2,(it.e>0?it.e:D)-(it.s||0))*1000*speed,easing:'linear',fill:'forwards'})}
 
@@ -323,7 +451,7 @@ function ratioField(){
  s.onchange=()=>{card.ratio=s.value;document.documentElement.dataset.ratio=s.value;touch()};
  const rate=el('input',{type:'number',min:.25,max:3,step:.05,value:card.rate||.75});
  rate.oninput=()=>{const x=parseFloat(rate.value);if(x>0){card.rate=x;setRate();touch()}};
- return el('div',{},el('label',{},'Khung hình phim',s),el('label',{},'Tốc độ chiếu (1 = như cũ, 0.75 = chậm hơn, 0.5 = rất chậm)',rate))}
+ return el('div',{},el('label',{},'Khung hình phim',s),el('details',{className:'cxe-adv'},el('summary',{textContent:'Tốc độ chiếu (nâng cao)'}),el('label',{},'1 = như cũ, 0.75 = chậm hơn, 0.5 = rất chậm',rate)))}
 
 /* ---- Trình dựng bố cục & thời gian (admin) ---- */
 function cineEditor(p){
@@ -375,11 +503,12 @@ function cineEditor(p){
   const A=it.kind=='text'?CINE_TEXT_A:CINE_MEDIA_A;
   const s=el('select',{},...Object.entries(A).map(([v,t])=>el('option',{value:v,textContent:t})));
   s.value=A[it.a]?it.a:'fade';s.onchange=()=>set(it,{a:s.value});
-  f.append(el('label',{},'Hiệu ứng xuất hiện',s),
-   el('div',{className:'cxe-grid'},
-    num('Hiện lúc (giây)','s'),num('Biến mất lúc (giây, 0 = giữ đến hết)','e'),
-    num('Vị trí ngang X (%)','x',1),num('Vị trí dọc Y (%)','y',1),num('Độ rộng (%)','w',1),
-    ...(it.kind=='text'?[num('Cỡ chữ','size',.5)]:[]),...(it.k=='media'?[num('Mức zoom (1 = không zoom)','zoom',.1),num('Tâm zoom ngang (% ảnh)','zx',1),num('Tâm zoom dọc (% ảnh)','zy',1),num('Bắt đầu zoom sau (giây)','zs',.1),num('Thời gian zoom (giây)','zd',.1)]:[])));
+  const adv=el('details',{className:'cxe-adv'},el('summary',{textContent:'Nâng cao (giờ biến mất, vị trí, độ rộng)'}),
+    el('div',{className:'cxe-grid'},num('Biến mất lúc (giây, 0 = giữ đến hết)','e'),
+     num('Vị trí ngang X (%)','x',1),num('Vị trí dọc Y (%)','y',1),num('Độ rộng (%)','w',1)));
+   f.append(el('label',{},'Hiệu ứng xuất hiện',s),num('Hiện lúc (giây)','s'),
+    ...(it.kind=='text'?[num('Cỡ chữ','size',.5)]:[]),adv);
+   if(it.k=='media')f.append(zoomEditor(p,it,set,upd,panel));
   if(extra)f.append(el('button',{type:'button',textContent:'🗑 Xóa mục này',onclick:()=>{
    p.items=(p.items||[]).filter(x=>x.id!=it.k);if(sel==it.k)sel=null;touch();upd();panel()}}));
   f.addEventListener('focusin',()=>{if(sel!=it.k){sel=it.k;side.querySelectorAll('.cxe-row').forEach(r=>r.classList.toggle('sel',r===f));upd()}});
@@ -396,16 +525,17 @@ function cineEditor(p){
  return el('div',{},el('p',{className:'cxe-hint',textContent:'Tâm zoom: bấm hoặc kéo chấm trên ảnh để chọn phần sẽ phóng to vào.'}),w)}
  const push=o=>{(p.items||=[]).push({id:crypto.randomUUID(),x:50,y:50,w:50,s:rd(T),e:0,...o});sel=p.items[p.items.length-1].id;touch();upd();panel()};
  function panel(){
+  if(!cineItems(p).some(x=>x.k==sel)){sel=(cineItems(p)[0]||{}).k??null;upd()}
   const dur=el('input',{type:'number',min:0,step:.5,value:p.dur||0});
   dur.oninput=()=>{const x=parseFloat(dur.value);p.dur=isNaN(x)?0:x;touch();drawBars()};
   const file=el('input',{type:'file',accept:'image/*',hidden:true});
   file.onchange=async()=>{const x=file.files[0];if(!x)return;
    try{push({kind:'image',src:await mxShrink(x),a:'zoom'})}catch(e){say('Không đọc được ảnh này')}};
   side.replaceChildren(
-   el('p',{className:'cxe-hint',textContent:'Kéo chữ/ảnh trong khung để đặt vị trí, kéo ô vuông ở góc để đổi độ rộng. Nội dung tiêu đề, ngày, lời nhắn và ảnh chính sửa ở form bên ngoài.'}),
+   el('p',{className:'cxe-hint',textContent:'Bấm chữ/ảnh trong khung (hoặc một thanh thời gian) để chọn, rồi kéo để đổi vị trí. Chữ và ảnh chính sửa ở form bên ngoài. Cần giúp thì bấm i ở trên.'}),
    bars,
-   focusBox(),el('label',{},'Thời lượng slide (giây, 0 = tự tính)',dur),
-   ...cineItems(p).map(row),
+   el('label',{},'Thời lượng slide (giây, 0 = tự tính)',dur),
+   ...cineItems(p).filter(x=>x.k==sel).map(row),
    el('div',{className:'bar'},
     el('button',{type:'button',textContent:'➕ Thêm chữ',onclick:()=>push({kind:'text',text:'Dòng chữ mới',size:3.5,a:'type',w:60})}),
     el('button',{type:'button',textContent:'➕ Ảnh (link)',onclick:()=>{const u=prompt('Dán link ảnh (.jpg, .png, .webp…)');if(!u)return;
@@ -419,13 +549,13 @@ function cineEditor(p){
  document.addEventListener('keydown',esc);
 
  ov.append(
-  el('div',{className:'cxe-top'},el('b',{textContent:'🎬 Bố cục & thời gian'}),
+  el('div',{className:'cxe-top'},el('span',{className:'cxe-ttl'},el('b',{textContent:'🎬 Bố cục & thời gian'}),el('button',{type:'button',className:'ibtn',textContent:'i',title:'Hướng dẫn',onclick:()=>helpBox('cine')})),
    el('button',{type:'button',textContent:'▶ Xem thử',onclick:play}),
    el('button',{type:'button',textContent:'■ Dừng xem thử',onclick:stopPlay}),
    el('button',{type:'button',textContent:'✔ Xong',onclick:close})),
   el('div',{className:'cxe-body'},
    el('div',{className:'cxe-left'},stage,el('div',{className:'cxe-time'},sl,tl)),side));
- document.body.append(ov);upd();panel()}
+ document.body.append(ov);{const f0=cineItems(p).find(x=>x.k=='media')||cineItems(p)[0];if(f0)sel=f0.k}upd();panel()}
 
 /* ---- Chuyển trang thiệp ---- */
 function page(i,dir,unfold){const n=pages().length,from=pos;pos=Math.max(0,Math.min(n-1,i));
@@ -583,6 +713,7 @@ function autoplay(r=$('scene')){const v=r.querySelector('video');if(!v||!v.loop|
  v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
 function forms(){const name=el('fieldset',{},field(card,'name','Tên người nhận'),ratioField());$('forms').replaceChildren(name,...pages().map(form))}
 $('edit').onclick=()=>{view('editor');forms()};
+$('editHelp').onclick=$('editHelp2').onclick=()=>helpBox('admin');
 $('addPage').onclick=()=>{card.memories.push(memory());touch();forms()};
 
 /*SAVE-FIX*/
@@ -1253,6 +1384,30 @@ html body #scene{justify-self:center;margin-inline:auto}
 /* tài khoản chỉ xem: đang chiếu thì không có nút nào */
 html[data-run] #nav,html[data-run] .mx-hint{display:none!important}
 html[data-run] #show{cursor:default}
+/*ZOOM-STEPS-V1*/
+.ibtn{width:32px;height:32px;min-height:0!important;padding:0!important;flex:0 0 32px!important;border-radius:50%;font:italic bold 17px Georgia,serif;line-height:1;display:inline-grid;place-items:center}
+.cxe-ttl{display:flex;gap:8px;align-items:center;margin-right:auto}
+.cxe-ttl b{margin:0!important}
+.cxe-adv{border:1px dashed #c9a24a88;border-radius:10px;padding:6px 10px;text-align:left}
+.cxe-adv summary{cursor:pointer;font-size:13px;opacity:.9}
+.cxe-adv[open] summary{margin-bottom:8px}
+.zs-box{display:grid;gap:8px;border:1px solid #c9a24a88;border-radius:12px;padding:10px}
+.zs-head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.zs-list{display:flex;flex-wrap:wrap;gap:6px}
+.zs-list button.on{background:#c9a24a;color:#000}
+.zs-pad{display:grid;grid-template-columns:repeat(3,38px);gap:4px}
+.zs-pad button{padding:0;min-height:38px}
+.cxe-focus{max-width:320px}
+.cxe-focus .cxe-win{position:absolute;border:2px solid #ffd45e;background:#ffd45e22;pointer-events:none;box-sizing:border-box}
+.cxe-dot{display:grid;place-items:center;font:bold 11px sans-serif;color:#fff}
+.cxe-dot.cur{background:#ffd45e;color:#000}
+.mx-help{position:fixed;inset:0;z-index:500;background:#000a;display:grid;place-items:center;padding:12px}
+.mx-help>div{background:#fffdf8;color:#4a1230;max-width:560px;width:100%;max-height:88dvh;overflow:auto;border-radius:16px;padding:16px 18px;text-align:left;box-shadow:0 20px 60px #000}
+.mx-help h3{margin:0 0 6px;color:#c2255c}
+.mx-help h4{margin:14px 0 4px}
+.mx-help ul{margin:4px 0;padding-left:20px}
+.mx-help li{margin:4px 0}
+.mx-help .bar{justify-content:flex-end}
 </style>
 <script>
 /*ZOOM-LAYOUT-V1*/
