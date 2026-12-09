@@ -250,7 +250,7 @@ function typeCard(c,delay){if(reduce||c.classList.contains('cine'))return;
 let auto=false;
 const CINE_DEF={head:{x:50,y:14,w:86,s:.4,e:0,a:'type',size:5},
  date:{x:50,y:25,w:60,s:1.6,e:0,a:'fade',size:2.6},
- media:{x:50,y:55,w:54,s:2.4,e:0,a:'zoom',size:0},
+ media:{x:50,y:55,w:54,s:2.4,e:0,a:'zoom',size:0,zoom:1.6,zx:50,zy:50,zs:1,zd:3},
  text:{x:50,y:86,w:86,s:4.4,e:0,a:'type',size:3}};
 const CINE_MEDIA_A={fade:'Mờ dần hiện ra',up:'Trượt từ dưới lên',down:'Trượt từ trên xuống',left:'Trượt từ trái sang',right:'Trượt từ phải sang',zoom:'Phóng to',blur:'Hiện ra từ mờ nhòe',kenburns:'Zoom chậm (Ken Burns)'};
 const CINE_TEXT_A={type:'Chữ chạy (gõ từng chữ)',...Object.fromEntries(Object.entries(CINE_MEDIA_A).filter(([k])=>k!='kenburns'))};
@@ -271,7 +271,7 @@ function cineDur(p){if(p.dur>0)return p.dur;let m=0;
   m=Math.max(m,it.e>0?it.e:(it.s||0)+ty)}
  return Math.max(4,m+3)}
 
-function cineNode(it,p){const n=el('div',{className:'cx cx-'+it.kind+(it.k=='head'?' cx-head':'')});
+function cineNode(it,p){const n=el('div',{className:'cx cx-'+it.kind+(it.k=='head'?' cx-head':'')+(it.k=='date'?' cx-date':'')});
  n.style.left=it.x+'%';n.style.top=it.y+'%';n.style.width=it.w+'%';
  if(it.kind=='text'){n.style.fontSize=(it.size||3)+'cqw';n.append(el('div',{className:'cxt',textContent:it.text||''}))}
  else{n.append(it.k=='media'?mediaEl(p):el('img',{src:it.src,alt:''}));
@@ -294,6 +294,10 @@ function cineIn(n,it,p,D,jobs){const a=it.a||'fade';
  if(v){try{v.currentTime=0}catch(x){}if(v.loop)v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
  if(it.kind=='text'&&a=='type'&&!reduce){n.style.opacity=1;const j=typer(n.firstChild);jobs.push(j);j.run();return}
  n.animate(cineKF(a=='type'?'fade':a),{duration:(a=='kenburns'?1000:850)*speed,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
+ if(it.k=='media'&&it.zoom>1&&a!='kenburns'&&n.firstChild&&!reduce){const m=n.firstChild;
+  n.style.overflow='hidden';m.style.transformOrigin=(it.zx??50)+'% '+(it.zy??50)+'%';
+  m.animate([{transform:'scale(1)'},{transform:'scale('+it.zoom+')'}],
+   {duration:(it.zd||3)*1000*speed,delay:((it.zs??1)+.9)*1000*speed,easing:'cubic-bezier(.45,0,.25,1)',fill:'forwards'})}
  if(a=='kenburns'&&n.firstChild)n.firstChild.animate([{transform:'scale(1)'},{transform:'scale(1.14)'}],
   {duration:Math.max(2,(it.e>0?it.e:D)-(it.s||0))*1000*speed,easing:'linear',fill:'forwards'})}
 
@@ -371,12 +375,21 @@ function cineEditor(p){
    el('div',{className:'cxe-grid'},
     num('Hiện lúc (giây)','s'),num('Biến mất lúc (giây, 0 = giữ đến hết)','e'),
     num('Vị trí ngang X (%)','x',1),num('Vị trí dọc Y (%)','y',1),num('Độ rộng (%)','w',1),
-    ...(it.kind=='text'?[num('Cỡ chữ','size',.5)]:[])));
+    ...(it.kind=='text'?[num('Cỡ chữ','size',.5)]:[]),...(it.k=='media'?[num('Mức zoom (1 = không zoom)','zoom',.1),num('Tâm zoom ngang (% ảnh)','zx',1),num('Tâm zoom dọc (% ảnh)','zy',1),num('Bắt đầu zoom sau (giây)','zs',.1),num('Thời gian zoom (giây)','zd',.1)]:[])));
   if(extra)f.append(el('button',{type:'button',textContent:'🗑 Xóa mục này',onclick:()=>{
    p.items=(p.items||[]).filter(x=>x.id!=it.k);if(sel==it.k)sel=null;touch();upd();panel()}}));
   f.addEventListener('focusin',()=>{if(sel!=it.k){sel=it.k;side.querySelectorAll('.cxe-row').forEach(r=>r.classList.toggle('sel',r===f));upd()}});
   return f}
 
+ function focusBox(){const it=cineItems(p).find(x=>x.k=='media');if(!it)return el('span');
+ const im=p.type=='video'?el('video',{src:src(p.media),muted:true,preload:'metadata',playsInline:true}):el('img',{src:src(p.media),alt:''});
+ const dot=el('i',{className:'cxe-dot'}),w=el('div',{className:'cxe-focus'},im,dot);
+ const pl=()=>{dot.style.left=(it.zx??50)+'%';dot.style.top=(it.zy??50)+'%'};pl();
+ const mv=e=>{const r=im.getBoundingClientRect();if(!r.width)return;
+  set(it,{zx:rd(cl((e.clientX-r.left)/r.width*100,0,100)),zy:rd(cl((e.clientY-r.top)/r.height*100,0,100))});pl()};
+ w.onpointerdown=e=>{e.preventDefault();w.setPointerCapture(e.pointerId);mv(e);w.onpointermove=mv;
+  w.onpointerup=w.onpointercancel=()=>{w.onpointermove=w.onpointerup=w.onpointercancel=null;panel()}};
+ return el('div',{},el('p',{className:'cxe-hint',textContent:'Tâm zoom: bấm hoặc kéo chấm trên ảnh để chọn phần sẽ phóng to vào.'}),w)}
  const push=o=>{(p.items||=[]).push({id:crypto.randomUUID(),x:50,y:50,w:50,s:rd(T),e:0,...o});sel=p.items[p.items.length-1].id;touch();upd();panel()};
  function panel(){
   const dur=el('input',{type:'number',min:0,step:.5,value:p.dur||0});
@@ -387,7 +400,7 @@ function cineEditor(p){
   side.replaceChildren(
    el('p',{className:'cxe-hint',textContent:'Kéo chữ/ảnh trong khung để đặt vị trí, kéo ô vuông ở góc để đổi độ rộng. Nội dung tiêu đề, ngày, lời nhắn và ảnh chính sửa ở form bên ngoài.'}),
    bars,
-   el('label',{},'Thời lượng slide (giây, 0 = tự tính)',dur),
+   focusBox(),el('label',{},'Thời lượng slide (giây, 0 = tự tính)',dur),
    ...cineItems(p).map(row),
    el('div',{className:'bar'},
     el('button',{type:'button',textContent:'➕ Thêm chữ',onclick:()=>push({kind:'text',text:'Dòng chữ mới',size:3.5,a:'type',w:60})}),
@@ -1168,5 +1181,60 @@ html body .cx-media img,html body .cx-media video{max-height:46cqh;width:100%;ob
 html body .cx-media{z-index:1}
 html body .cx-text{z-index:5}
 html body .cx-head{z-index:6}
+
+/*ZOOM-LAYOUT-V1*/
+/* ảnh to như cũ, nằm TRÊN tiêu đề + ngày; lời nhắn nằm trên ảnh để vẫn đọc được */
+html body .cx-media img,html body .cx-media video{max-height:90cqh;width:100%;object-fit:contain}
+html body .cx-text{z-index:5}
+html body .cx-media{z-index:2}
+html body .cx-head,html body .cx-date{z-index:0}
+
+/* chọn tâm zoom trong trình dựng */
+.cxe-focus{position:relative;touch-action:none;cursor:crosshair;max-width:260px;user-select:none}
+.cxe-focus img,.cxe-focus video{display:block;width:100%;height:auto;pointer-events:none;border-radius:3px}
+.cxe-dot{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border:2px solid #fff;border-radius:50%;
+ background:#e64980aa;box-shadow:0 0 0 2px #000;pointer-events:none}
+
+/* tối ưu máy tính: ít chừa chỗ hơn cho tiêu đề */
+@media (min-width:900px) and (min-height:700px){
+ :root{--cw:min(96vw,1180px,calc((100dvh - 200px)*16/9))}
+}
+
+/* điện thoại xoay ngang: khung phim chiếm gần hết màn hình */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px){
+ :root{--cw:min(98vw,calc((100dvh - 64px)*16/9))}
+ html[data-ratio="9:16"]{--cw:min(94vw,calc((100dvh - 64px)*9/16))}
+ html:has(#show:not([hidden])) #title{display:none}
+ html body #app{padding-top:6px;padding-bottom:62px}
+ html body #show #nav{position:fixed;left:0;right:0;bottom:0;z-index:50;margin:0;flex-wrap:nowrap;gap:8px;
+  padding:6px max(12px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(#0000,#000e 30%)}
+ html body #nav button{min-height:40px;padding:6px 12px}
+}
+
+/* điện thoại xoay dọc: yêu cầu xoay ngang */
+#rotate-ov{display:none;position:fixed;inset:0;z-index:400;background:#000;color:#f2e9d8;place-items:center;text-align:center;padding:24px}
+#rotate-ov .ri{font-size:56px;display:inline-block;animation:rotPhone 2.2s ease-in-out infinite}
+@keyframes rotPhone{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rotate-ov p{font-size:18px;margin:14px 0}
+#rotate-ov button{margin:6px;min-height:46px}
+@media (pointer:coarse) and (orientation:portrait){
+ html:not([data-portrait-ok]):has(#show:not([hidden])) #rotate-ov{display:grid}
+}
 </style>
+<script>
+/*ZOOM-LAYOUT-V1*/
+(function(){try{
+if(!matchMedia('(pointer:coarse)').matches)return;
+const ov=document.createElement('div');ov.id='rotate-ov';
+ov.innerHTML='<div><div class="ri">\u{1F4F1}</div><p>Xoay ngang điện thoại để xem rạp phim</p>'
+ +'<button type="button" id="rot-fs">Toàn màn hình &amp; xoay ngang</button>'
+ +'<button type="button" id="rot-skip">Vẫn xem dọc</button></div>';
+document.body.append(ov);
+document.getElementById('rot-fs').onclick=async()=>{
+ try{await document.documentElement.requestFullscreen()}catch(e){}
+ try{await screen.orientation.lock('landscape')}catch(e){}};
+document.getElementById('rot-skip').onclick=()=>{document.documentElement.setAttribute('data-portrait-ok','1')};
+}catch(err){console.warn('ROTATE:',err)}})();
+</script>
 </body></html>
