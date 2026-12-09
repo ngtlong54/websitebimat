@@ -1161,5 +1161,12 @@ html body .cx .mx-typing{border-right:.14em solid #fff}
 html body #login{color:#fff}
 html body #title{filter:drop-shadow(0 0 1px #000) drop-shadow(0 2px 6px #000)}
 html body #count{color:#fff;font-weight:bold}
+/*MEDIA-LAYOUT-V1*/
+/* ảnh/video chính: chỉ chiếm khoảng giữa tiêu đề/ngày và lời nhắn */
+html body .cx-media img,html body .cx-media video{max-height:46cqh;width:100%;object-fit:contain}
+/* chữ luôn nằm trên ảnh */
+html body .cx-media{z-index:1}
+html body .cx-text{z-index:5}
+html body .cx-head{z-index:6}
 </style>
 </body></html>
