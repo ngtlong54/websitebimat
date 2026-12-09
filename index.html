@@ -352,12 +352,37 @@ function forms(){const name=el('fieldset',{},field(card,'name','Tên người nh
 $('edit').onclick=()=>{view('editor');forms()};
 $('addPage').onclick=()=>{card.memories.push(memory());touch();forms()};
 
+/*SAVE-FIX*/
+function mxShrink(blob){return new Promise((ok,no)=>{const u=URL.createObjectURL(blob),im=new Image();
+ im.onload=()=>{URL.revokeObjectURL(u);
+  let s=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)),q=.82;
+  for(let i=0;i<7;i++){const c=document.createElement('canvas');
+   c.width=Math.max(1,im.naturalWidth*s|0);c.height=Math.max(1,im.naturalHeight*s|0);
+   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+   const out=c.toDataURL('image/jpeg',q);
+   if(out.length<480000)return ok(out);
+   s*=.8;q=Math.max(.6,q-.05)}
+  no(new Error('too-big'))};
+ im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('bad-image'))};
+ im.src=u})}
 async function save(){if(!admin)return false;$('app').inert=true;say('Đang lưu…');
- try{for(const p of pages())if(p.media instanceof Blob){const r=ref(st,'users/'+key+'/'+crypto.randomUUID());
-   await uploadBytes(r,p.media,{contentType:p.media.type});p.media=await getDownloadURL(r)}
+ try{const bad=[];let viaDb=0;
+  try{st.maxUploadRetryTime=20000;st.maxOperationRetryTime=20000}catch(x){}
+  for(const p of pages())if(p.media instanceof Blob){const b=p.media;
+   try{const r=ref(st,'users/'+key+'/'+crypto.randomUUID());
+    await uploadBytes(r,b,{contentType:b.type});p.media=await getDownloadURL(r)}
+   catch(e){
+    if(p.type=='image'){
+     try{p.media=await mxShrink(b);viaDb++}
+     catch(x){bad.push('ảnh không đọc được hoặc quá lớn')}}
+    else bad.push('video cần Storage ('+((e&&e.code)||'storage/unknown')+')')}}
+  // không bao giờ ghi Blob (JSON.stringify sẽ biến nó thành {}), chữ luôn được lưu
+  const snap=JSON.stringify(card,(k,v)=>v instanceof Blob?undefined:v);
+  if(snap.length>9500000)throw new Error('Dữ liệu quá lớn ('+(snap.length/1e6).toFixed(1)+' MB): hãy dùng link GitHub cho bớt ảnh');
   // update: chỉ ghi trường "card", dữ liệu slide cũ vẫn còn nguyên
-  await update(dbRef(rtdb,'decks/'+key),{card:JSON.stringify(card)});
-  dirty=false;say('Đã lưu');return true}
+  await update(dbRef(rtdb,'decks/'+key),{card:snap});
+  if(bad.length){say('Đã lưu chữ, nhưng '+bad.length+' tệp chưa lên được: '+[...new Set(bad)].join('; ')+'. Với video hãy dán link GitHub rồi bấm "Dùng link này".');return false}
+  dirty=false;say(viaDb?'Đã lưu (Storage đang lỗi nên '+viaDb+' ảnh được nén và lưu thẳng vào dữ liệu)':'Đã lưu');return true}
  catch(e){say('Không lưu được: '+(e.code||e.message));return false}
  finally{$('app').inert=false}}
 document.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
