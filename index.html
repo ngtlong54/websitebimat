@@ -115,25 +115,33 @@ fieldset img,fieldset video{max-width:100%;max-height:180px;justify-self:start}
 </section>
 <p id="msg" role="status"></p>
 </main>
+<style id="mx-type">
+.mx-typing{border-right:2px solid;animation:mxBlink .9s steps(1) infinite}
+.card h2 .mx-typing{border-color:#e64980}
+.card p .mx-typing{border-color:#7a1f4d}
+@keyframes mxBlink{50%{border-color:transparent}}
+@media (prefers-reduced-motion:reduce){.mx-typing{animation:none}}
+</style>
 <script type="module">
 /*CARD-V1*/
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,setPersistence,inMemoryPersistence}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{getDatabase,ref as dbRef,get,set,update}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import{getDatabase,ref as dbRef,get,set,update,onValue,runTransaction}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import{getStorage,ref,uploadBytes,getDownloadURL}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 const app=initializeApp({apiKey:"AIzaSyA4QdNO2YkCHW5aE053pAoFVUZzAA0XGxI",authDomain:"websitebimat.firebaseapp.com",projectId:"websitebimat",databaseURL:"https://websitebimat-default-rtdb.asia-southeast1.firebasedatabase.app/",storageBucket:"websitebimat.firebasestorage.app",messagingSenderId:"1093609092852",appId:"1:1093609092852:web:68c772b21b7815e1d310a1"});
 const auth=getAuth(app),rtdb=getDatabase(app),st=getStorage(app);
 const $=id=>document.getElementById(id);
 const ADMIN='nguyentienlong@websitebimat.vn';
-const ACCOUNTS={'ngomylinh@websitebimat.vn':'linh1','ngothuclinh@websitebimat.vn':'linh2',[ADMIN]:null};
+const ADMINS=[ADMIN];
+const ACCOUNTS={'ngomylinh@websitebimat.vn':'linh1','ngothuclinh@websitebimat.vn':'linh2',...Object.fromEntries(ADMINS.map(a=>[a,null]))};
 let admin=false,key=null,card,pos=0,full=false,busy=false,dirty=false;
 const say=t=>$('msg').textContent=t;
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 
-const memory=()=>({head:'📸 Kỉ niệm',text:'Viết điều bạn nhớ ở đây'});
+const memory=(id=crypto.randomUUID())=>({id,head:'📸 Kỉ niệm',text:'Viết điều bạn nhớ ở đây'});
 const defaults=k=>({name:k=='linh2'?'Thục Linh':'Mỹ Linh',
  first:{head:'💬 Ngày đầu tiên nhắn tin',date:'',text:'Mọi chuyện bắt đầu từ đây…'},
- memories:[memory(),memory()],
+ memories:[memory('D0'),memory('D1')],
  end:{head:'🎂 Sinh nhật vui vẻ nhé!',text:'Chúc bạn tuổi mới thật nhiều niềm vui, sức khỏe và may mắn.'}});
 const pages=()=>[card.first,...card.memories,card.end];
 
@@ -210,16 +218,43 @@ function homeFx(){
  document.querySelectorAll('#home .bar,#home p').forEach((n,k)=>n.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:500*speed,delay:(100+k*80)*speed,easing:'ease-out',fill:'backwards'}));
  [...$('grid').children].forEach((b,k)=>b.animate([{opacity:0,transform:'translateY(22px) scale(.9) rotate(-2deg)'},{opacity:1,transform:'none'}],{duration:520*speed,delay:(250+k*70)*speed,easing:'cubic-bezier(.34,1.4,.64,1)',fill:'backwards'}))}
 
+/*TYPE-V1*/
+const TYPE_MS=38,TYPE_MAX=6000;
+const seg=s=>window.Intl&&Intl.Segmenter?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(s)].map(x=>x.segment):Array.from(s);
+/* chuẩn bị 1 phần tử: chữ chưa gõ ẩn nhưng vẫn giữ chỗ */
+function typer(n){const chars=seg(n.textContent),all=chars.join(''),a=el('span',{className:'mx-typing'}),b=el('span');
+ b.style.visibility='hidden';b.textContent=all;n.textContent='';n.append(a,b);
+ let i=0,stop=false,timer=0,res;
+ const finish=()=>{if(stop)return;stop=true;clearTimeout(timer);n.textContent=all;res&&res()};
+ const run=()=>new Promise(ok=>{res=ok;
+  const ms=Math.max(12,Math.min(TYPE_MS,TYPE_MAX/Math.max(1,chars.length)));
+  const step=()=>{if(stop)return;if(!n.isConnected)return finish();
+   const ch=chars[i++];a.textContent=chars.slice(0,i).join('');b.textContent=chars.slice(i).join('');
+   const r=a.getBoundingClientRect(),q=n.getBoundingClientRect();if(r.bottom>q.bottom)n.scrollTop+=r.bottom-q.bottom+4;
+   if(i>=chars.length)return finish();
+   let d=ms*(.6+Math.random()*.8);
+   if(/[.!?…]/.test(ch))d+=ms*7;else if(/[,;:]/.test(ch))d+=ms*3;else if(ch=='\n')d+=ms*5;
+   timer=setTimeout(step,d)};
+  step()});
+ return{run,finish}}
+function typeCard(c,delay){if(reduce)return;
+ const jobs=[...c.querySelectorAll('h2,p')].filter(n=>n.textContent.trim()).map(typer);
+ if(!jobs.length)return;
+ let stop=false,t=0;
+ c._typeSkip=()=>{stop=true;clearTimeout(t);jobs.forEach(j=>j.finish())};
+ c.addEventListener('click',()=>c._typeSkip());
+ t=setTimeout(async()=>{for(const j of jobs){if(stop||!c.isConnected)break;await j.run()}},delay)}
+
 /* ---- Chuyển trang thiệp ---- */
 function page(i,dir,unfold){const n=pages().length,from=pos;pos=Math.max(0,Math.min(n-1,i));
  if(dir===undefined)dir=pos>=from?1:-1;
  const sc=$('scene'),old=sc.lastElementChild,c=cardEl(pages()[pos]);
  c.classList.add('shine');
- if(old){old.querySelectorAll('video').forEach(v=>v.pause());old.style.pointerEvents='none';
+ if(old){old.querySelectorAll('video').forEach(v=>v.pause());old.style.pointerEvents='none';old._typeSkip&&old._typeSkip();
   const isCard=old.classList.contains('card');
   old.animate(isCard?[{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-dir*70}px) rotateY(${dir*14}deg) scale(.94)`}]:[{opacity:1},{opacity:0}],
    {duration:(isCard?380:600)*speed,easing:'ease-in',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove())}
- sc.append(c);autoplay(c);
+ sc.append(c);autoplay(c);typeCard(c,(unfold?700:230)*speed);
  if(unfold){c.style.transformOrigin='50% 0';
   c.animate([{transform:'rotateX(-88deg)',opacity:0},{opacity:1,offset:.15},{transform:'none',opacity:1}],{duration:900*speed,easing:'cubic-bezier(.2,.8,.2,1)'})}
  else c.animate([{opacity:0,transform:`translateX(${dir*80}px) rotateY(${-dir*16}deg) scale(.94)`},{opacity:1,transform:'none'}],{duration:550*speed,easing:'cubic-bezier(.2,.8,.2,1)'});
@@ -307,9 +342,9 @@ $('home2').onclick=home;$('replay').onclick=intro;
 document.addEventListener('keydown',e=>{if($('show').hidden)return;if(e.key=='ArrowLeft')next();if(e.key=='ArrowRight')prev()});
 
 /* Chỉnh sửa cơ bản */
-const touch=()=>{dirty=true;say('Chưa lưu')};
+const touch=()=>{dirty=true;say('Đang lưu tự động…');autoSave()};
 function field(p,k,label,type){const i=el(type=='area'?'textarea':'input',{value:p[k]||''});
- if(type=='date')i.type='date';i.oninput=()=>{p[k]=i.value;touch()};return el('label',{},label,i)}
+ if(type=='date')i.type='date';i.dataset.f=(p===card?'name':p===card.first?'first':p===card.end?'end':p.id)+':'+k;i.oninput=()=>{p[k]=i.value;touch()};return el('label',{},label,i)}
 function form(p,i){const n=pages().length,f=el('fieldset');
  const label=i==0?'Ngày đầu tiên':i==n-1?'Trang kết':'Kỉ niệm '+i;
  f.append(el('legend',{textContent:'Trang '+(i+1)+': '+label}),field(p,'head','Tiêu đề'));
@@ -365,55 +400,121 @@ function mxShrink(blob){return new Promise((ok,no)=>{const u=URL.createObjectURL
   no(new Error('too-big'))};
  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('bad-image'))};
  im.src=u})}
-async function save(){if(!admin)return false;$('app').inert=true;say('Đang lưu…');
+/*SYNC-V1*/
+const canon=v=>JSON.stringify(v,(k,x)=>x instanceof Blob?undefined:x&&typeof x=='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
+const eq=(a,b)=>a===b||(!(a instanceof Blob)&&!(b instanceof Blob)&&canon(a)===canon(b));
+const stripJ=c=>JSON.stringify(c,(k,v)=>v instanceof Blob?undefined:v);
+const norm=c=>{c.memories||=[];c.memories.forEach((m,i)=>{m.id||='L'+i});return c};
+const hasBlob=()=>pages().some(p=>p.media instanceof Blob);
+/* gộp 3 chiều: b = bản gốc lần cuối đồng bộ, l = bản của mình, r = bản trên server */
+function m3(b,l,r){b=b||{};l=l||{};r=r||{};const o={};
+ for(const k of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(r)])){
+  const v=eq(l[k],b[k])?r[k]:l[k];if(v!==undefined)o[k]=v}
+ return o}
+function mergeMem(b,l,r){const id=x=>x.id,M=a=>new Map(a.map(x=>[x.id,x]));
+ const bm=M(b),lm=M(l),rm=M(r),bo=b.map(id),lo=l.map(id),ro=r.map(id);
+ const alive=i=>!bm.has(i)||(lm.has(i)&&rm.has(i));
+ const same=JSON.stringify(lo.filter(i=>bm.has(i)))==JSON.stringify(bo.filter(i=>lm.has(i)));
+ const ids=[...new Set(same?[...ro,...lo]:[...lo,...ro])].filter(alive);
+ return ids.map(i=>m3(bm.get(i),lm.get(i),rm.get(i)))}
+function mergeCard(b,l,r){b=b||{};l=l||{};r=r||{};
+ const own=['name','first','end','memories'],rest=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!own.includes(k)));
+ return norm({...m3(rest(b),rest(l),rest(r)),
+  name:eq(l.name,b.name)?r.name:l.name,
+  first:m3(b.first,l.first,r.first),end:m3(b.end,l.end,r.end),
+  memories:mergeMem(b.memories||[],l.memories||[],r.memories||[])})}
+
+let base={},unsub=null,lastRemote='',saveTimer=0,chain=Promise.resolve();
+const failed=new WeakSet();
+const autoSave=()=>{if(!admin)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>save({silent:true}),700)};
+const save=o=>{const p=chain.then(()=>doSave(o||{}));chain=p.catch(()=>{});return p};
+
+function formsKeep(){const a=document.activeElement;let keep=null;
+ if(a&&$('forms').contains(a)&&a.dataset.f)keep={f:a.dataset.f,s:a.selectionStart,e:a.selectionEnd};
+ const sy=scrollY;forms();
+ if(keep){const n=$('forms').querySelector(`[data-f="${keep.f}"]`);
+  if(n){n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(x){}}}
+ scrollTo(0,sy)}
+function refresh(){if(!admin||!card)return;
+ if(!$('editor').hidden)return formsKeep();
+ if(!$('home').hidden){$('title').textContent='Chúc mừng sinh nhật '+card.name;
+  $('grid').replaceChildren(...pages().map((p,i)=>el('button',{onclick:()=>{full=false;view('show');page(i)}},
+   el('b',{textContent:i+1}),el('span',{textContent:p.head||'Trang '+(i+1)}))))}}
+
+function watch(k){unsub&&unsub();
+ unsub=onValue(dbRef(rtdb,'decks/'+k+'/card'),s=>{
+  const str=s.val();if(!admin||k!=key||!card||!str||str===lastRemote)return;
+  let r;try{r=norm(JSON.parse(str))}catch(x){return}
+  lastRemote=str;if(eq(r,base))return;
+  const before=canon(card);
+  card=dirty?mergeCard(base,card,r):r;base=r;
+  if(canon(card)!==before){refresh();say('Vừa có người khác cập nhật ✓')}
+ },e=>say('Mất kết nối đồng bộ: '+(e.code||e.message)))}
+
+async function doSave(o){if(!admin||!card)return false;clearTimeout(saveTimer);
+ const quiet=!!o.silent;if(quiet&&!dirty)return true;
+ if(!quiet){$('app').inert=true;say('Đang lưu…')}
+ const k=key;
  try{const bad=[];let viaDb=0;
   try{st.maxUploadRetryTime=20000;st.maxOperationRetryTime=20000}catch(x){}
   for(const p of pages())if(p.media instanceof Blob){const b=p.media;
-   try{const r=ref(st,'users/'+key+'/'+crypto.randomUUID());
+   if(quiet&&failed.has(b))continue;
+   try{const r=ref(st,'users/'+k+'/'+crypto.randomUUID());
     await uploadBytes(r,b,{contentType:b.type});p.media=await getDownloadURL(r)}
    catch(e){
     if(p.type=='image'){
      try{p.media=await mxShrink(b);viaDb++}
-     catch(x){bad.push('ảnh không đọc được hoặc quá lớn')}}
-    else bad.push('video cần Storage ('+((e&&e.code)||'storage/unknown')+')')}}
-  // không bao giờ ghi Blob (JSON.stringify sẽ biến nó thành {}), chữ luôn được lưu
-  const snap=JSON.stringify(card,(k,v)=>v instanceof Blob?undefined:v);
+     catch(x){failed.add(b);bad.push('ảnh không đọc được hoặc quá lớn')}}
+    else{failed.add(b);bad.push('video cần Storage ('+((e&&e.code)||'storage/unknown')+')')}}}
+  const snap=stripJ(card);
   if(snap.length>9500000)throw new Error('Dữ liệu quá lớn ('+(snap.length/1e6).toFixed(1)+' MB): hãy dùng link GitHub cho bớt ảnh');
-  // update: chỉ ghi trường "card", dữ liệu slide cũ vẫn còn nguyên
-  await update(dbRef(rtdb,'decks/'+key),{card:snap});
+  const mine=norm(JSON.parse(snap)),before=canon(card);
+  /* transaction: đọc bản mới nhất trên server, gộp với bản của mình rồi ghi, tự thử lại nếu có người ghi chen vào */
+  const res=await runTransaction(dbRef(rtdb,'decks/'+k+'/card'),cur=>{
+   let r=null;try{r=cur?norm(JSON.parse(cur)):null}catch(x){}
+   return stripJ(r?mergeCard(base,mine,r):mine)});
+  if(!res.committed)throw new Error('Không ghi được, thử lại');
+  const str=res.snapshot.val(),merged=norm(JSON.parse(str));
+  if(k!=key)return true;
+  lastRemote=str;base=merged;
+  card=mergeCard(mine,card,merged);
+  dirty=hasBlob()||!eq(card,merged);
+  if(canon(card)!==before)refresh();
   if(bad.length){say('Đã lưu chữ, nhưng '+bad.length+' tệp chưa lên được: '+[...new Set(bad)].join('; ')+'. Với video hãy dán link GitHub rồi bấm "Dùng link này".');return false}
-  dirty=false;say(viaDb?'Đã lưu (Storage đang lỗi nên '+viaDb+' ảnh được nén và lưu thẳng vào dữ liệu)':'Đã lưu');return true}
+  if(quiet&&hasBlob()){say('Đã lưu chữ; ảnh/video chưa lên được, bấm 💾 Lưu để thử lại');return true}
+  say(viaDb?'Đã lưu (Storage đang lỗi nên '+viaDb+' ảnh được nén và lưu thẳng vào dữ liệu)':quiet?'Đã lưu tự động ✓':'Đã lưu');return true}
  catch(e){say('Không lưu được: '+(e.code||e.message));return false}
- finally{$('app').inert=false}}
+ finally{if(!quiet)$('app').inert=false}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty&&admin)save({silent:true})});
 document.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
  const done=b.dataset.act=='done';if(done&&!dirty)return home();if(await save()&&done)home()});
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 
 async function load(k){const v=(await get(dbRef(rtdb,'decks/'+k))).val()||{};
- key=k;card=v.card?JSON.parse(v.card):defaults(k);card.memories||=[];dirty=false}
+ key=k;card=norm(v.card?JSON.parse(v.card):defaults(k));base=v.card?norm(JSON.parse(v.card)):{};lastRemote=v.card||'';dirty=false;if(admin)watch(k)}
 $('login').onsubmit=async e=>{e.preventDefault();const email=$('email').value.trim().toLowerCase();$('err').textContent='Đang mở…';
  try{if(!(email in ACCOUNTS))throw new Error('Sai email hoặc mật khẩu');
   await setPersistence(auth,inMemoryPersistence);await signInWithEmailAndPassword(auth,email,$('pw').value);
-  admin=email==ADMIN;await load(ACCOUNTS[email]||'linh1')}
+  admin=ADMINS.includes(email);await load(ACCOUNTS[email]||'linh1')}
  catch(x){return $('err').textContent='Không đăng nhập được: '+(x.code||x.message)}
  $('pw').value=$('err').textContent='';$('login').hidden=true;$('app').hidden=false;
  admin?home():intro()};
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{$('app').inert=true;
- try{await load(b.dataset.k);home()}catch(x){say('Không mở được: '+(x.code||x.message))}
+ try{if(dirty)await save({silent:true});await load(b.dataset.k);home()}catch(x){say('Không mở được: '+(x.code||x.message))}
  $('app').inert=false});
-$('out').onclick=async()=>{await signOut(auth);admin=false;key=card=null;
+$('out').onclick=async()=>{if(dirty&&admin)await save({silent:true});unsub&&unsub();unsub=null;clearTimeout(saveTimer);await signOut(auth);admin=false;key=card=null;
  for(const id of ['grid','forms','scene'])$(id).replaceChildren();
  $('title').textContent='';$('app').hidden=true;$('login').hidden=false};
 
 /* Màn hình khóa */
 let site={};
-function applySite(){const l=$('login');$('lt').value=l.querySelector('h1').textContent=site.title??'Website bí mật';
+function applySite(){const l=$('login');const tt=site.title??'Website bí mật';l.querySelector('h1').textContent=tt;if(document.activeElement!==$('lt'))$('lt').value=tt;
  document.body.style.background=!l.hidden?(site.img?`center/cover url("${site.img}")`:site.bg||''):'';
  l.style.color=site.fg||'';l.querySelectorAll('input,button').forEach(n=>n.style.background=site.bt||'');
  for(const [id,k] of [['lbg','bg'],['lfg','fg'],['lbt','bt']])if(site[k])$(id).value=site[k]}
 new MutationObserver(applySite).observe($('login'),{attributes:true,attributeFilter:['hidden']});
-get(dbRef(rtdb,'site')).then(v=>{site=v.val()||{};applySite()}).catch(()=>{});
-const setSite=(k,v)=>{site[k]=v;applySite();set(dbRef(rtdb,'site'),site).then(()=>say('Đã lưu màn hình khóa')).catch(e=>say('Không lưu được: '+e.code))};
+onValue(dbRef(rtdb,'site'),v=>{site=v.val()||{};applySite()},()=>{});
+const setSite=(k,v)=>{site[k]=v;applySite();update(dbRef(rtdb,'site'),{[k]:v}).then(()=>say('Đã lưu màn hình khóa')).catch(e=>say('Không lưu được: '+e.code))};
 $('lt').onchange=e=>setSite('title',e.target.value);
 for(const [id,k] of [['lbg','bg'],['lfg','fg'],['lbt','bt']])$(id).onchange=e=>setSite(k,e.target.value);
 $('limg').onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=await createImageBitmap(f),r=Math.min(1,1600/im.width),c=document.createElement('canvas');c.width=im.width*r;c.height=im.height*r;c.getContext('2d').drawImage(im,0,0,c.width,c.height);setSite('img',c.toDataURL('image/jpeg',.75));e.target.value=''};
