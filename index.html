@@ -155,7 +155,7 @@ function cardEl0(p){const c=el('div',{className:'card'},el('h2',{textContent:p.h
  c.append(el('p',{textContent:p.text||''}));return c}
 
 const view=id=>{for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
-function home(){$('scene').replaceChildren();view('home');
+function home(){delete document.documentElement.dataset.run;auto=false;if($('auto')){$('auto').classList.remove('on');$('auto').textContent='▶ Tự chiếu'}$('scene').replaceChildren();view('home');
  $('title').textContent='Rạp phim bí mật';
  $('people').hidden=$('edit').hidden=!admin;
  document.querySelectorAll('[data-k]').forEach(b=>b.style.fontWeight=b.dataset.k==key?'bold':'normal');
@@ -163,7 +163,9 @@ function home(){$('scene').replaceChildren();view('home');
   el('b',{textContent:i+1}),el('span',{textContent:p.head||'Trang '+(i+1)}))));homeFx()}
 
 /*FX-V1*/
-const speed=matchMedia('(prefers-reduced-motion: reduce)').matches?.05:1,reduce=speed<1;
+/*RATE-V1*/
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,reduce=RM;let speed=RM?.05:1;
+const setRate=()=>{speed=RM?.05:1/Math.min(3,Math.max(.25,+(card&&card.rate)||.75))};
 const run=(n,frames,ms,delay=0,easing='ease-in-out')=>n.animate(frames,{duration:ms*speed,delay:delay*speed,easing,fill:'forwards'}).finished;
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const at=n=>{const r=n.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
@@ -227,7 +229,7 @@ function typer(n){const chars=seg(n.textContent),all=chars.join(''),a=el('span',
  let i=0,stop=false,timer=0,res;
  const finish=()=>{if(stop)return;stop=true;clearTimeout(timer);n.textContent=all;res&&res()};
  const run=()=>new Promise(ok=>{res=ok;
-  const ms=Math.max(12,Math.min(TYPE_MS,TYPE_MAX/Math.max(1,chars.length)));
+  const ms=Math.max(12,Math.min(TYPE_MS,TYPE_MAX/Math.max(1,chars.length)))*speed;
   const step=()=>{if(stop)return;if(!n.isConnected)return finish();
    const ch=chars[i++];a.textContent=chars.slice(0,i).join('');b.textContent=chars.slice(i).join('');
    const r=a.getBoundingClientRect(),q=n.getBoundingClientRect();if(r.bottom>q.bottom)n.scrollTop+=r.bottom-q.bottom+4;
@@ -319,7 +321,9 @@ function ratioField(){
  const s=el('select',{},el('option',{value:'16:9',textContent:'Ngang 16:9 (rạp phim)'}),el('option',{value:'9:16',textContent:'Dọc 9:16 (điện thoại)'}));
  s.value=card.ratio||'16:9';
  s.onchange=()=>{card.ratio=s.value;document.documentElement.dataset.ratio=s.value;touch()};
- return el('label',{},'Khung hình phim',s)}
+ const rate=el('input',{type:'number',min:.25,max:3,step:.05,value:card.rate||.75});
+ rate.oninput=()=>{const x=parseFloat(rate.value);if(x>0){card.rate=x;setRate();touch()}};
+ return el('div',{},el('label',{},'Khung hình phim',s),el('label',{},'Tốc độ chiếu (1 = như cũ, 0.75 = chậm hơn, 0.5 = rất chậm)',rate))}
 
 /* ---- Trình dựng bố cục & thời gian (admin) ---- */
 function cineEditor(p){
@@ -516,7 +520,21 @@ async function outro(){busy=true;$('nav').hidden=true;
 const next=()=>{if(busy||$('nav').hidden)return;if(pos<pages().length-1)page(pos+1);else if(full)outro()};
 const prev=()=>{if(!busy&&!$('nav').hidden)page(pos-1)};
 $('next').onclick=next;$('prev').onclick=prev;
-$('home2').onclick=home;$('replay').onclick=intro;
+$('home2').onclick=home;$('replay').onclick=()=>admin?intro():startRun();
+/*AUTORUN-V1*/
+function startRun(){const de=document.documentElement;de.dataset.run='1';auto=true;intro();
+ $('title').textContent='Rạp phim bí mật';
+ const mq=q=>matchMedia(q).matches;
+ const ready=()=>!(mq('(pointer:coarse)')&&mq('(orientation:portrait)')&&!de.hasAttribute('data-portrait-ok'));
+ const go=()=>{const b=document.querySelector('.env');
+  if(!b||$('show').hidden||!de.dataset.run)return;
+  if(!ready())return setTimeout(go,400);
+  b.click()};
+ setTimeout(go,1200)}
+/* đang tự chạy: khóa phím và nút bấm */
+for(const id of ['next','prev'])$(id).addEventListener('click',e=>{if(document.documentElement.dataset.run)e.stopImmediatePropagation()},true);
+document.addEventListener('keydown',e=>{if(document.documentElement.dataset.run)e.stopImmediatePropagation()},true);
+
 if($('auto'))$('auto').onclick=()=>{auto=!auto;$('auto').classList.toggle('on',auto);$('auto').textContent=auto?'⏸ Dừng tự chiếu':'▶ Tự chiếu';const c=$('scene').lastElementChild;if(auto&&c&&c._ended)next()};
 document.addEventListener('keydown',e=>{if($('show').hidden)return;if(e.key=='ArrowLeft')next();if(e.key=='ArrowRight')prev()});
 
@@ -615,7 +633,7 @@ function formsKeep(){const a=document.activeElement;let keep=null;
  if(keep){const n=$('forms').querySelector(`[data-f="${keep.f}"]`);
   if(n){n.focus({preventScroll:true});try{n.setSelectionRange(keep.s,keep.e)}catch(x){}}}
  scrollTo(0,sy)}
-function refresh(){if(!admin||!card)return;document.documentElement.dataset.ratio=card.ratio||'16:9';
+function refresh(){if(!admin||!card)return;setRate();document.documentElement.dataset.ratio=card.ratio||'16:9';
  if(!$('editor').hidden)return formsKeep();
  if(!$('home').hidden){$('title').textContent='Rạp phim bí mật';
   $('grid').replaceChildren(...pages().map((p,i)=>el('button',{onclick:()=>{full=false;view('show');page(i)}},
@@ -671,14 +689,14 @@ document.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 
 async function load(k){const v=(await get(dbRef(rtdb,'decks/'+k))).val()||{};
- key=k;card=norm(v.card?JSON.parse(v.card):defaults(k));document.documentElement.dataset.ratio=card.ratio||'16:9';base=v.card?norm(JSON.parse(v.card)):{};lastRemote=v.card||'';dirty=false;if(admin)watch(k)}
+ key=k;card=norm(v.card?JSON.parse(v.card):defaults(k));document.documentElement.dataset.ratio=card.ratio||'16:9';base=v.card?norm(JSON.parse(v.card)):{};lastRemote=v.card||'';dirty=false;setRate();if(admin)watch(k)}
 $('login').onsubmit=async e=>{e.preventDefault();const email=$('email').value.trim().toLowerCase();$('err').textContent='Đang mở…';
  try{if(!(email in ACCOUNTS))throw new Error('Sai email hoặc mật khẩu');
   await setPersistence(auth,inMemoryPersistence);await signInWithEmailAndPassword(auth,email,$('pw').value);
   admin=ADMINS.includes(email);await load(ACCOUNTS[email]||'linh1')}
  catch(x){return $('err').textContent='Không đăng nhập được: '+(x.code||x.message)}
  $('pw').value=$('err').textContent='';$('login').hidden=true;$('app').hidden=false;
- admin?home():intro()};
+ admin?home():startRun()};
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{$('app').inert=true;
  try{if(dirty)await save({silent:true});await load(b.dataset.k);home()}catch(x){say('Không mở được: '+(x.code||x.message))}
  $('app').inert=false});
@@ -1221,6 +1239,20 @@ html body .cx-head,html body .cx-date{z-index:0}
 @media (pointer:coarse) and (orientation:portrait){
  html:not([data-portrait-ok]):has(#show:not([hidden])) #rotate-ov{display:grid}
 }
+
+/*AUTORUN-V1*/
+/* căn giữa khung phim cả ngang lẫn dọc, không bị tràn hay lệch */
+html body{overflow-x:clip}
+html body #app{max-width:none;width:100%}
+html:has(#show:not([hidden])) #app{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+html body #show{width:100%}
+html body #scene{justify-self:center;margin-inline:auto}
+@media (min-width:900px) and (min-height:700px){
+ :root{--cw:min(96vw,1180px,calc((100dvh - 215px)*16/9))}
+}
+/* tài khoản chỉ xem: đang chiếu thì không có nút nào */
+html[data-run] #nav,html[data-run] .mx-hint{display:none!important}
+html[data-run] #show{cursor:default}
 </style>
 <script>
 /*ZOOM-LAYOUT-V1*/
