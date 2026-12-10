@@ -91,13 +91,13 @@ fieldset img,fieldset video{max-width:100%;max-height:180px;justify-self:start}
 <h1 id="title"></h1>
 <section id="home">
  <div class="bar" id="people" hidden><button data-k="linh1">(1) Mỹ Linh</button><button data-k="linh2">(2) Thục Linh</button></div>
- <div class="bar"><button id="replay">✉️ Chiếu lại từ đầu</button><button id="edit" hidden>✏️ Chỉnh sửa</button><button id="editHelp" type="button" class="ibtn" hidden title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button><button id="out">🔒 Khóa</button></div>
+ <div class="bar"><button id="replay">✉️ Chiếu lại từ đầu</button><button id="make11" type="button" hidden>🎬 Tạo sẵn 11 slide</button><button id="edit" hidden>✏️ Chỉnh sửa</button><button id="editHelp" type="button" class="ibtn" hidden title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button><button id="out">🔒 Khóa</button></div>
  <p>Hoặc chọn một trang để xem:</p>
  <div id="grid"></div>
 </section>
 <section id="show" hidden>
  <div id="scene"></div>
- <div class="bar" id="nav"><button id="prev">← Trước</button><span id="count"></span><button id="next">Sau →</button><button id="home2">Trang chính</button><button id="auto" type="button">▶ Tự chiếu</button></div>
+ <div class="bar" id="nav"><button id="prev">← Trước</button><span id="count"></span><button id="next">Sau →</button><button id="home2">Trang chính</button><button id="auto" type="button">▶ Tự chiếu</button><button id="ff" type="button" hidden>⏩ Tua 1×</button></div>
 </section>
 <section id="editor" hidden>
  <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Xong</button><button type="button" class="ibtn" id="editHelp2" title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button></div>
@@ -156,16 +156,17 @@ function cardEl0(p){const c=el('div',{className:'card'},el('h2',{textContent:p.h
 
 const view=id=>{if(id!='show')delete document.documentElement.dataset.film;for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
 function home(){delete document.documentElement.dataset.run;auto=false;if($('auto')){$('auto').classList.remove('on');$('auto').textContent='▶ Tự chiếu'}$('scene').replaceChildren();view('home');
+ ff=1;setRate();$('ff').textContent='⏩ Tua 1×';$('ff').hidden=$('make11').hidden=!admin;
  $('title').textContent='Rạp phim bí mật';
  $('people').hidden=$('edit').hidden=$('editHelp').hidden=!admin;
  document.querySelectorAll('[data-k]').forEach(b=>b.style.fontWeight=b.dataset.k==key?'bold':'normal');
  $('grid').replaceChildren(...pages().map((p,i)=>el('button',{onclick:()=>{full=false;view('show');page(i)}},
-  el('b',{textContent:i+1}),el('span',{textContent:p.head||'Trang '+(i+1)}))));homeFx()}
+  el('b',{textContent:i+1}),el('span',{textContent:(p.head||p.label||'Trang '+(i+1))+(p.label&&i<8?(p.media?' ✓ có ảnh':' (chưa có ảnh)'):'')}))));homeFx()}
 
 /*FX-V1*/
 /*RATE-V1*/
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,reduce=RM;let speed=RM?.05:1;
-const setRate=()=>{if(card&&card.film){speed=1/Math.min(3,Math.max(.25,+card.rate||1));return}speed=RM?.05:1/Math.min(3,Math.max(.25,+(card&&card.rate)||.75))};
+/*TUA-V1*/let ff=1;const setRate=()=>{setRate0();speed/=ff},setRate0=()=>{if(card&&card.film){speed=1/Math.min(3,Math.max(.25,+card.rate||1));return}speed=RM?.05:1/Math.min(3,Math.max(.25,+(card&&card.rate)||.75))};
 const run=(n,frames,ms,delay=0,easing='ease-in-out')=>n.animate(frames,{duration:ms*speed,delay:delay*speed,easing,fill:'forwards'}).finished;
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const at=n=>{const r=n.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
@@ -798,6 +799,11 @@ function linkFields(p){const out=[];
 function autoplay(r=$('scene')){const v=r.querySelector('video');if(!v||!v.loop||r.classList.contains('cine'))return;
  v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
 function forms(){const name=el('fieldset',{},field(card,'name','Tên người nhận'),ratioField());$('forms').replaceChildren(name,filmBar(),oldBar(),...pages().map(form))}
+$('ff').onclick=()=>{if(busy)return;ff=ff>=8?1:ff*2;setRate();$('ff').textContent='⏩ Tua '+ff+'×';
+ page(pos,1);
+ if(ff>1&&!auto)$('auto').click();
+ $('scene').lastElementChild.querySelectorAll('video').forEach(v=>v.playbackRate=ff)};
+$('make11').onclick=()=>{const before=card.end;filmApply();if(card.end!==before){view('editor');forms();scrollTo(0,0)}};
 $('edit').onclick=()=>{view('editor');forms()};
 $('editHelp').onclick=$('editHelp2').onclick=()=>helpBox('admin');
 $('addPage').onclick=()=>{card.memories.push(memory());touch();forms()};
