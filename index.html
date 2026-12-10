@@ -97,7 +97,7 @@ fieldset img,fieldset video{max-width:100%;max-height:180px;justify-self:start}
 </section>
 <section id="show" hidden>
  <div id="scene"></div>
- <div class="bar" id="nav"><button id="prev">← Trước</button><span id="count"></span><button id="next">Sau →</button><button id="home2">Trang chính</button><button id="auto" type="button">▶ Tự chiếu</button><button id="ff" type="button" hidden>⏩ Tua 1×</button></div>
+ <div class="bar" id="nav"><button id="prev">← Trước</button><span id="count"></span><button id="next">Sau →</button><button id="home2">Trang chính</button><button id="auto" type="button">▶ Tự chiếu</button><button id="vfx" type="button" hidden>🎬 Bố cục</button><button id="vdate" type="button" hidden>📅 Ngày</button><button id="ff" type="button" hidden>⏩ Tua 1×</button></div>
 </section>
 <section id="editor" hidden>
  <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Lưu &amp; thoát</button><button type="button" class="ibtn" id="editHelp2" title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button></div>
@@ -156,7 +156,7 @@ function cardEl0(p){const c=el('div',{className:'card'},el('h2',{textContent:p.h
 
 const view=id=>{{const b=document.getElementById('savebar');if(b)b.hidden=id!='editor'}if(id!='show')delete document.documentElement.dataset.film;for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
 function home(){delete document.documentElement.dataset.run;auto=false;if($('auto')){$('auto').classList.remove('on');$('auto').textContent='▶ Tự chiếu'}$('scene').replaceChildren();view('home');
- ff=1;setRate();$('ff').textContent='⏩ Tua 1×';$('ff').hidden=$('make11').hidden=!admin;
+ ff=1;setRate();$('ff').textContent='⏩ Tua 1×';$('ff').hidden=$('make11').hidden=$('vfx').hidden=$('vdate').hidden=!admin;
  $('title').textContent='Rạp phim bí mật';
  $('people').hidden=$('edit').hidden=$('editHelp').hidden=!admin;
  document.querySelectorAll('[data-k]').forEach(b=>b.style.fontWeight=b.dataset.k==key?'bold':'normal');
@@ -546,13 +546,15 @@ function cineEditor(p){
  const stopPlay=()=>{if(!playing)return;playing._cineStop();playing=null;draw()};
  const play=()=>{stopPlay();const c=cardEl(p,true);c.classList.remove('shine');stage.replaceChildren(c);playing=c;cineStart(c,p,{delay:.2,onEnd:()=>{}})};
  const esc=e=>{if(e.key=='Escape')close()};
- const close=()=>{stopPlay();document.removeEventListener('keydown',esc);ov.remove()};
+ const close=()=>{stopPlay();document.removeEventListener('keydown',esc);ov.remove();if(!$('show').hidden)page(pos,1)};
  document.addEventListener('keydown',esc);
 
  ov.append(
   el('div',{className:'cxe-top'},el('span',{className:'cxe-ttl'},el('b',{textContent:'🎬 Bố cục & thời gian'}),el('button',{type:'button',className:'ibtn',textContent:'i',title:'Hướng dẫn',onclick:()=>helpBox('cine')})),
    el('button',{type:'button',textContent:'▶ Xem thử',onclick:play}),
    el('button',{type:'button',textContent:'■ Dừng xem thử',onclick:stopPlay}),
+   el('button',{type:'button',textContent:'💾 Lưu',onclick:async()=>{const i=pages().indexOf(p);stopPlay();
+     await save();close();if(i>=0)cineEditor(pages()[i])}}),
    el('button',{type:'button',textContent:'✔ Xong',onclick:close})),
   el('div',{className:'cxe-body'},
    el('div',{className:'cxe-left'},stage,el('div',{className:'cxe-time'},sl,tl)),side));
@@ -803,6 +805,14 @@ $('ff').onclick=()=>{if(busy)return;ff=ff>=8?1:ff*2;setRate();$('ff').textConten
  page(pos,1);
  if(ff>1&&!auto)$('auto').click();
  $('scene').lastElementChild.querySelectorAll('video').forEach(v=>v.playbackRate=ff)};
+const stopAuto=()=>{if(auto)$('auto').click()};
+$('vfx').onclick=()=>{if(!admin||busy)return;stopAuto();$('scene').lastElementChild?._cineStop?.();cineEditor(pages()[pos])};
+$('vdate').onclick=()=>{if(!admin||busy)return;stopAuto();
+ const p=pages()[pos],input=el('input',{type:'date',value:p.date||''});
+ const box=el('div',{id:'datebox'},el('label',{},'Ngày của trang '+(pos+1),input),
+  el('button',{type:'button',textContent:'💾 Lưu ngày',onclick:async()=>{const t=pages()[pos];t.date=input.value;touch();box.remove();await save();page(pos,1)}}),
+  el('button',{type:'button',textContent:'Hủy',onclick:()=>box.remove()}));
+ document.getElementById('datebox')?.remove();document.body.append(box)};
 $('make11').onclick=()=>{const before=card.end;filmApply();if(card.end!==before){view('editor');forms();scrollTo(0,0)}};
 $('edit').onclick=()=>{view('editor');forms()};
 $('editHelp').onclick=$('editHelp2').onclick=()=>helpBox('admin');
@@ -868,7 +878,7 @@ function watch(k){unsub&&unsub();
   let r;try{r=norm(JSON.parse(str))}catch(x){return}
   lastRemote=str;if(eq(r,base))return;
   const before=canon(card);
-  card=dirty?mergeCard(base,card,r):r;base=r;
+  /*BOCUC-V1*/card=dirty?mergeCard(base,card,r):r;base=structuredClone(r);
   refresh();if(canon(card)!==before){say('Vừa có người khác cập nhật ✓')}
  },e=>say('Mất kết nối đồng bộ: '+(e.code||e.message)))}
 
@@ -897,7 +907,7 @@ async function doSave(o){if(!admin||!card)return false;clearTimeout(saveTimer);
   if(!res.committed)throw new Error('Không ghi được, thử lại');
   const str=res.snapshot.val(),merged=norm(JSON.parse(str));
   if(k!=key)return true;
-  lastRemote=str;base=merged;
+  lastRemote=str;base=structuredClone(merged);
   card=mergeCard(mine,card,merged);
   dirty=hasBlob()||!eq(card,merged);
   refresh();
@@ -1532,5 +1542,11 @@ html body #savebar[hidden]{display:none}
 html body #savebar button{flex:1 1 0;max-width:220px;color:#f5e9d0;background:#17120c;border:1px solid #b98f3a}
 html body #savebar .ibtn{flex:0 0 48px}
 html body #editor{padding-bottom:110px}
+</style>
+<style>
+html body:has(.cxe) #savebar{display:none}
+#datebox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;display:grid;gap:10px;width:min(300px,90vw);
+ padding:16px;background:#17120c;color:#f5e9d0;border:1px solid #b98f3a;border-radius:14px}
+#datebox input,#datebox button{width:100%;min-height:44px;color:#f5e9d0;background:#080706;border:1px solid #b98f3a;color-scheme:dark}
 </style>
 </body></html>
