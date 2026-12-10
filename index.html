@@ -100,7 +100,7 @@ fieldset img,fieldset video{max-width:100%;max-height:180px;justify-self:start}
  <div class="bar" id="nav"><button id="prev">← Trước</button><span id="count"></span><button id="next">Sau →</button><button id="home2">Trang chính</button><button id="auto" type="button">▶ Tự chiếu</button><button id="ff" type="button" hidden>⏩ Tua 1×</button></div>
 </section>
 <section id="editor" hidden>
- <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Xong</button><button type="button" class="ibtn" id="editHelp2" title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button></div>
+ <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Lưu &amp; thoát</button><button type="button" class="ibtn" id="editHelp2" title="Hướng dẫn chỉnh sửa" aria-label="Hướng dẫn chỉnh sửa">i</button></div>
  <div id="forms"></div>
  <button id="addPage">➕ Thêm trang kỉ niệm</button>
  <details class="cxe-adv" style="margin:12px 0"><summary>🔐 Màn hình khóa (ít khi cần sửa)</summary><fieldset><legend>Màn hình khóa</legend>
@@ -111,7 +111,7 @@ fieldset img,fieldset video{max-width:100%;max-height:180px;justify-self:start}
   <label>Ảnh nền <input id="limg" type="file" accept="image/*"></label>
   <button id="lclear" type="button">Bỏ ảnh nền</button>
  </fieldset></details>
- <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Xong</button></div>
+ <div class="bar"><button data-act="save">💾 Lưu</button><button data-act="done">Lưu &amp; thoát</button></div>
 </section>
 <p id="msg" role="status"></p>
 </main>
@@ -154,7 +154,7 @@ function cardEl0(p){const c=el('div',{className:'card'},el('h2',{textContent:p.h
  if(p.media)c.append(mediaEl(p));
  c.append(el('p',{textContent:p.text||''}));return c}
 
-const view=id=>{if(id!='show')delete document.documentElement.dataset.film;for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
+const view=id=>{{const b=document.getElementById('savebar');if(b)b.hidden=id!='editor'}if(id!='show')delete document.documentElement.dataset.film;for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
 function home(){delete document.documentElement.dataset.run;auto=false;if($('auto')){$('auto').classList.remove('on');$('auto').textContent='▶ Tự chiếu'}$('scene').replaceChildren();view('home');
  ff=1;setRate();$('ff').textContent='⏩ Tua 1×';$('ff').hidden=$('make11').hidden=!admin;
  $('title').textContent='Rạp phim bí mật';
@@ -675,7 +675,7 @@ if($('auto'))$('auto').onclick=()=>{auto=!auto;$('auto').classList.toggle('on',a
 document.addEventListener('keydown',e=>{if($('show').hidden)return;if(e.key=='ArrowLeft')next();if(e.key=='ArrowRight')prev()});
 
 /* Chỉnh sửa cơ bản */
-const touch=()=>{dirty=true;say('Đang lưu tự động…');autoSave()};
+/*LUU-V1*/const touch=()=>{dirty=true;say('Chưa lưu — bấm 💾 Lưu')};
 function field(p,k,label,type){const i=el(type=='area'?'textarea':'input',{value:p[k]||''});
  if(type=='date')i.type='date';i.dataset.f=(p===card?'name':p===card.first?'first':p===card.end?'end':p.id)+':'+k;i.oninput=()=>{p[k]=i.value;touch()};return el('label',{},label,i)}
 /* FILM-V1: [mốc, thời lượng (giây), chữ] */
@@ -869,7 +869,7 @@ function watch(k){unsub&&unsub();
   lastRemote=str;if(eq(r,base))return;
   const before=canon(card);
   card=dirty?mergeCard(base,card,r):r;base=r;
-  if(canon(card)!==before){refresh();say('Vừa có người khác cập nhật ✓')}
+  refresh();if(canon(card)!==before){say('Vừa có người khác cập nhật ✓')}
  },e=>say('Mất kết nối đồng bộ: '+(e.code||e.message)))}
 
 async function doSave(o){if(!admin||!card)return false;clearTimeout(saveTimer);
@@ -900,15 +900,15 @@ async function doSave(o){if(!admin||!card)return false;clearTimeout(saveTimer);
   lastRemote=str;base=merged;
   card=mergeCard(mine,card,merged);
   dirty=hasBlob()||!eq(card,merged);
-  if(canon(card)!==before)refresh();
+  refresh();
   if(bad.length){say('Đã lưu chữ, nhưng '+bad.length+' tệp chưa lên được: '+[...new Set(bad)].join('; ')+'. Với video hãy dán link GitHub rồi bấm "Dùng link này".');return false}
   if(quiet&&hasBlob()){say('Đã lưu chữ; ảnh/video chưa lên được, bấm 💾 Lưu để thử lại');return true}
   say(viaDb?'Đã lưu (Storage đang lỗi nên '+viaDb+' ảnh được nén và lưu thẳng vào dữ liệu)':quiet?'Đã lưu tự động ✓':'Đã lưu');return true}
  catch(e){say('Không lưu được: '+(e.code||e.message));return false}
  finally{if(!quiet)$('app').inert=false}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty&&admin)save({silent:true})});
 document.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
  const done=b.dataset.act=='done';if(done&&!dirty)return home();if(await save()&&done)home()});
+{const b=document.querySelector('#editor>.bar');b.id='savebar';b.hidden=$('editor').hidden;document.body.append(b)}
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 
 async function load(k){const v=(await get(dbRef(rtdb,'decks/'+k))).val()||{};
@@ -921,9 +921,9 @@ $('login').onsubmit=async e=>{e.preventDefault();const email=$('email').value.tr
  $('pw').value=$('err').textContent='';$('login').hidden=true;$('app').hidden=false;
  admin?home():startRun()};
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{$('app').inert=true;
- try{if(dirty)await save({silent:true});await load(b.dataset.k);home()}catch(x){say('Không mở được: '+(x.code||x.message))}
+ try{if(dirty&&!confirm('Có thay đổi chưa lưu. Bỏ và chuyển người?'))return;await load(b.dataset.k);home()}catch(x){say('Không mở được: '+(x.code||x.message))}
  $('app').inert=false});
-$('out').onclick=async()=>{if(dirty&&admin)await save({silent:true});unsub&&unsub();unsub=null;clearTimeout(saveTimer);await signOut(auth);admin=false;key=card=null;
+$('out').onclick=async()=>{if(dirty&&admin&&!confirm('Có thay đổi chưa lưu. Bỏ và khóa?'))return;dirty=false;unsub&&unsub();unsub=null;clearTimeout(saveTimer);await signOut(auth);admin=false;key=card=null;
  for(const id of ['grid','forms','scene'])$(id).replaceChildren();
  $('title').textContent='';$('app').hidden=true;$('login').hidden=false};
 
@@ -1524,5 +1524,13 @@ html[data-film] body #scene .card.cine::before,html[data-film] body #scene .card
 html[data-film] body #scene .cx .cxt{font-family:system-ui,sans-serif!important;font-weight:500!important;color:#fff!important;text-shadow:none!important;letter-spacing:0!important;background:none!important;-webkit-text-fill-color:#fff}
 html[data-film] body #scene .cx-media img,html[data-film] body #scene .cx-media video{max-height:74cqh!important;box-shadow:none!important;border:0!important;
  -webkit-mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent 100%)}
+</style>
+<style>
+html body #savebar{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:8px;justify-content:center;margin:0;
+ padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#080706f2;border-top:1px solid #b98f3a}
+html body #savebar[hidden]{display:none}
+html body #savebar button{flex:1 1 0;max-width:220px;color:#f5e9d0;background:#17120c;border:1px solid #b98f3a}
+html body #savebar .ibtn{flex:0 0 48px}
+html body #editor{padding-bottom:110px}
 </style>
 </body></html>
