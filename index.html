@@ -154,7 +154,7 @@ function cardEl0(p){const c=el('div',{className:'card'},el('h2',{textContent:p.h
  if(p.media)c.append(mediaEl(p));
  c.append(el('p',{textContent:p.text||''}));return c}
 
-const view=id=>{for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
+const view=id=>{if(id!='show')delete document.documentElement.dataset.film;for(const s of ['home','show','editor'])$(s).hidden=s!=id;say('')};
 function home(){delete document.documentElement.dataset.run;auto=false;if($('auto')){$('auto').classList.remove('on');$('auto').textContent='▶ Tự chiếu'}$('scene').replaceChildren();view('home');
  $('title').textContent='Rạp phim bí mật';
  $('people').hidden=$('edit').hidden=$('editHelp').hidden=!admin;
@@ -165,7 +165,7 @@ function home(){delete document.documentElement.dataset.run;auto=false;if($('aut
 /*FX-V1*/
 /*RATE-V1*/
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,reduce=RM;let speed=RM?.05:1;
-const setRate=()=>{speed=RM?.05:1/Math.min(3,Math.max(.25,+(card&&card.rate)||.75))};
+const setRate=()=>{if(card&&card.film){speed=1/Math.min(3,Math.max(.25,+card.rate||1));return}speed=RM?.05:1/Math.min(3,Math.max(.25,+(card&&card.rate)||.75))};
 const run=(n,frames,ms,delay=0,easing='ease-in-out')=>n.animate(frames,{duration:ms*speed,delay:delay*speed,easing,fill:'forwards'}).finished;
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const at=n=>{const r=n.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
@@ -566,6 +566,11 @@ function page(i,dir,unfold){const n=pages().length,from=pos;pos=Math.max(0,Math.
   const isCard=old.classList.contains('card');
   old.animate(isCard?[{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-dir*70}px) rotateY(${dir*14}deg) scale(.94)`}]:[{opacity:1},{opacity:0}],
    {duration:(isCard?380:600)*speed,easing:'ease-in',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove())}
+ if(card.film){document.documentElement.dataset.film='1';c.classList.remove('shine');
+  if(old)old.remove();sc.append(c);autoplay(c);cineStart(c,pages()[pos],{delay:0});
+  c.animate([{opacity:0},{opacity:1}],{duration:500*speed});
+  $('nav').hidden=false;$('count').textContent=(pos+1)+' / '+n;
+  $('prev').disabled=pos==0;$('next').disabled=pos==n-1;$('next').textContent='Sau →';return}
  sc.append(c);autoplay(c);typeCard(c,(unfold?700:230)*speed);cineStart(c,pages()[pos],{delay:unfold?.9:.45});
  if(unfold){c.style.transformOrigin='50% 0';
   c.animate([{transform:'rotateX(-88deg)',opacity:0},{opacity:1,offset:.15},{transform:'none',opacity:1}],{duration:900*speed,easing:'cubic-bezier(.2,.8,.2,1)'})}
@@ -647,7 +652,7 @@ async function outro(){busy=true;$('nav').hidden=true;
  await run(box,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(30px) scale(.95)'}],500,200);
  busy=false;home()}
 
-const next=()=>{if(busy||$('nav').hidden)return;if(pos<pages().length-1)page(pos+1);else if(full)outro()};
+const next=()=>{if(busy||$('nav').hidden)return;if(pos<pages().length-1)page(pos+1);else if(full&&!card.film)outro()};
 const prev=()=>{if(!busy&&!$('nav').hidden)page(pos-1)};
 $('next').onclick=next;$('prev').onclick=prev;
 $('home2').onclick=home;$('replay').onclick=()=>admin?intro():startRun();
@@ -672,11 +677,92 @@ document.addEventListener('keydown',e=>{if($('show').hidden)return;if(e.key=='Ar
 const touch=()=>{dirty=true;say('Đang lưu tự động…');autoSave()};
 function field(p,k,label,type){const i=el(type=='area'?'textarea':'input',{value:p[k]||''});
  if(type=='date')i.type='date';i.dataset.f=(p===card?'name':p===card.first?'first':p===card.end?'end':p.id)+':'+k;i.oninput=()=>{p[k]=i.value;touch()};return el('label',{},label,i)}
+/* FILM-V1: [mốc, thời lượng (giây), chữ] */
+const FILM=[
+['Tin nhắn đầu tiên',7,'Tin nhắn đầu tiên.'],
+['Bắt đầu làm quen',7,'Lúc đó chẳng ai nghĩ sẽ thân đến mức này.'],
+['Lớp 6 – Lớp 7',7,'Lớp 6 – Lớp 7: Những ngày đầu còn lạ lẫm, kiểu làm bạn từ từ.'],
+['Lớp 8',8,'Lớp 8: Bắt đầu hiểu ý nhau hơn, nhiều chuyện để kể hơn.'],
+['Lớp 9',7,'Lớp 9: Giai đoạn áp lực nhưng vẫn kéo nhau đi qua.'],
+['Lên lớp 10',8,'Lớp 10: Sang môi trường mới, nhưng vẫn giữ nhịp bạn bè như cũ.'],
+['Lớp 11',7,'Lớp 11: Trải qua đủ chuyện vui buồn, quen hết tính nhau.'],
+['Hiện tại – Lớp 12',7,'Lớp 12: Năm cuối cấp 3 — đi được 7 năm cùng nhau rồi.'],
+['Nhìn lại hành trình',7,'Từ một tin nhắn cũ đến chặng đường 7 năm.'],
+['Lời chúc sinh nhật',6,'Chúc mày tuổi mới khỏe, giữ vững phong độ và xong hết mục tiêu lớp 12.'],
+['Kết phim',6,'Happy birthday.']];
+function filmApply(){
+ if(!admin||!card)return;
+ if(!confirm('Dựng lại thành 11 cảnh phim? Chữ và bố cục cũ sẽ bị thay (ảnh được giữ theo thứ tự). Một file sao lưu sẽ được tải về.'))return;
+ const a=el('a',{href:URL.createObjectURL(new Blob([stripJ(card)],{type:'application/json'})),download:'sao-luu-'+key+'.json'});a.click();
+ if(!ready())return;
+ if(!card.old){const o=snapNow();if(!fits({...card,old:o}))return;card.old=o}
+ const old=pages().filter(p=>p.media);
+ const scenes=FILM.map(([label,dur,text],i)=>{
+  const last=i==10,m=i<8?old[i]:null;
+  const p={label,dur,head:'',date:'',text,items:[],fx:{
+   media:{x:50,y:42,w:72,s:0,e:0,a:i==1?'kenburns':'fade'},
+   text:{x:50,y:i<8?88:50,w:90,s:last?.3:.5,e:last?5.3:0,a:last?'fade':'type',size:i<8?2.8:4}}};
+  if(m){p.media=m.media;p.type=m.type}
+  return p});
+ card.first=scenes[0];
+ card.memories=scenes.slice(1,10).map((p,i)=>({id:'F'+(i+1)+'-'+Date.now(),...p}));
+ card.end=scenes[10];
+ card.film='noir';card.rate=1;card.ratio='16:9';
+ document.documentElement.dataset.ratio='16:9';setRate();touch();forms()}
+/* OLD-V1: cấu trúc cũ nằm ở card.old, người xem không thấy */
+const copy=o=>JSON.parse(stripJ(o));
+const snapNow=()=>copy({first:card.first,memories:card.memories,end:card.end,film:card.film||'',rate:card.rate||.75,ratio:card.ratio||'16:9'});
+const fresh=list=>copy(list).map((p,i)=>({...p,id:'M'+Date.now()+'-'+i}));
+function backup(){el('a',{href:URL.createObjectURL(new Blob([stripJ(card)],{type:'application/json'})),download:'sao-luu-'+key+'-'+Date.now()+'.json'}).click()}
+function ready(){
+ if(hasBlob()){alert('Còn ảnh/video chưa tải lên. Bấm 💾 Lưu rồi thử lại.');return false}
+ return true}
+function fits(next){
+ if(stripJ(next).length<=9500000)return true;
+ alert('Dữ liệu sẽ quá lớn. Hãy dùng link ảnh (GitHub) thay cho ảnh lưu thẳng, rồi thử lại.');return false}
+function commit(next){
+ Object.assign(card,next);document.documentElement.dataset.ratio=card.ratio||'16:9';setRate();touch();forms()}
+function oldSave(){
+ if(!ready()||(card.old&&!confirm('Ghi đè OLD SETTING đang có?')))return;
+ const old=snapNow();if(fits({...card,old}))commit({old})}
+function oldUse(){
+ if(!ready()||!confirm('Đổi chỗ: dùng OLD SETTING, bản đang dùng được cất vào OLD SETTING?'))return;
+ commit({...copy(card.old),old:snapNow()})}
+function oldMerge(oldFirst){
+ if(!ready()||!confirm('Gộp hai bản? OLD SETTING vẫn giữ nguyên. Một file sao lưu sẽ được tải về.'))return;
+ const cur=snapNow(),o=copy(card.old),[a,b]=oldFirst?[o,cur]:[cur,o];
+ const next={first:a.first,memories:fresh([...a.memories,a.end,b.first,...b.memories]),end:b.end};
+ if(!fits({...card,...next}))return;
+ backup();commit(next)}
+function oldImport(e){
+ const f=e.target.files[0];if(!f||!ready())return;
+ f.text().then(t=>{const c=JSON.parse(t);
+  if(!c.first||!c.end)throw 0;
+  const old=copy({first:c.first,memories:c.memories||[],end:c.end,film:c.film||'',rate:c.rate||.75,ratio:c.ratio||'16:9'});
+  if(card.old&&!confirm('Ghi đè OLD SETTING đang có?'))return;
+  if(fits({...card,old}))commit({old})}).catch(()=>alert('File sao lưu không hợp lệ.'))}
+function oldBar(){
+ const btn=(textContent,onclick)=>el('button',{type:'button',textContent,onclick,disabled:!card.old});
+ return el('fieldset',{},el('legend',{textContent:'OLD SETTING'}),
+  el('div',{textContent:card.old?'Đang giữ '+(card.old.memories.length+2)+' trang.':'Chưa có bản nào được cất.'}),
+  el('button',{type:'button',textContent:'📦 Cất bản đang dùng vào đây',onclick:oldSave}),
+  btn('↩️ Dùng OLD SETTING',oldUse),
+  btn('➕ Gộp: cũ trước, mới sau',()=>oldMerge(true)),
+  btn('➕ Gộp: mới trước, cũ sau',()=>oldMerge(false)),
+  el('label',{},'Nạp từ file sao lưu .json',el('input',{type:'file',accept:'.json,application/json',onchange:oldImport})))}
+
+function filmBar(){
+ return el('fieldset',{},el('legend',{textContent:'Phim chiếu rạp'}),
+  el('button',{type:'button',textContent:'🎬 Dựng 11 cảnh (77 giây)',onclick:filmApply}),
+  el('button',{type:'button',textContent:card.film?'Tắt giao diện nền đen':'Bật giao diện nền đen',onclick:()=>{card.film=card.film?'':'noir';setRate();touch();forms()}}))}
+
 function form(p,i){const n=pages().length,f=el('fieldset');
- const label=i==0?'Ngày đầu tiên':i==n-1?'Trang kết':'Kỉ niệm '+i;
+ const label=p.label?p.label:i==0?'Ngày đầu tiên':i==n-1?'Trang kết':'Kỉ niệm '+i;
  f.append(el('legend',{textContent:'Trang '+(i+1)+': '+label}),field(p,'head','Tiêu đề'));
  if(i==0)f.append(field(p,'date','Ngày nhắn tin đầu tiên','date'));
  f.append(field(p,'text','Lời nhắn','area'));
+ f.append(el('label',{},'Thời lượng cảnh (giây)',el('input',{type:'number',min:1,max:120,step:.5,value:p.dur||'',placeholder:'tự động',
+  onchange:e=>{const v=+e.target.value;if(v>0)p.dur=v;else delete p.dur;touch()}})));
  if(p.media)f.append(mediaEl(p),el('button',{textContent:'Bỏ ảnh/video',onclick:()=>{delete p.media;delete p.type;touch();forms()}}));
  const file=el('input',{type:'file',accept:'image/*,video/*'});
  file.onchange=()=>{const x=file.files[0];if(!x)return;p.media=x;p.type=x.type.startsWith('video')?'video':'image';touch();forms()};
@@ -711,7 +797,7 @@ function linkFields(p){const out=[];
  return out}
 function autoplay(r=$('scene')){const v=r.querySelector('video');if(!v||!v.loop||r.classList.contains('cine'))return;
  v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
-function forms(){const name=el('fieldset',{},field(card,'name','Tên người nhận'),ratioField());$('forms').replaceChildren(name,...pages().map(form))}
+function forms(){const name=el('fieldset',{},field(card,'name','Tên người nhận'),ratioField());$('forms').replaceChildren(name,filmBar(),oldBar(),...pages().map(form))}
 $('edit').onclick=()=>{view('editor');forms()};
 $('editHelp').onclick=$('editHelp2').onclick=()=>helpBox('admin');
 $('addPage').onclick=()=>{card.memories.push(memory());touch();forms()};
@@ -1424,4 +1510,13 @@ document.getElementById('rot-fs').onclick=async()=>{
 document.getElementById('rot-skip').onclick=()=>{document.documentElement.setAttribute('data-portrait-ok','1')};
 }catch(err){console.warn('ROTATE:',err)}})();
 </script>
+<style id="film-css">/*FILM-V1*/
+html[data-film],html[data-film] body{background:#000!important}
+html[data-film] #fxbg,html[data-film] #fxtop,html[data-film] #title,html[data-film] #msg{display:none!important}
+html[data-film] body #scene .card.cine{background:#000!important;border:0!important;box-shadow:none!important;animation:none!important}
+html[data-film] body #scene .card.cine::before,html[data-film] body #scene .card.cine::after{display:none!important}
+html[data-film] body #scene .cx .cxt{font-family:system-ui,sans-serif!important;font-weight:500!important;color:#fff!important;text-shadow:none!important;letter-spacing:0!important;background:none!important;-webkit-text-fill-color:#fff}
+html[data-film] body #scene .cx-media img,html[data-film] body #scene .cx-media video{max-height:74cqh!important;box-shadow:none!important;border:0!important;
+ -webkit-mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse closest-side,#000 70%,transparent 100%)}
+</style>
 </body></html>
