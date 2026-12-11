@@ -655,7 +655,8 @@ async function outro(){busy=true;$('nav').hidden=true;
  await run(box,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(30px) scale(.95)'}],500,200);
  busy=false;home()}
 
-const next=()=>{if(busy||$('nav').hidden)return;if(pos<pages().length-1)page(pos+1);else if(full&&!card.film)outro()};
+const next=()=>{if(busy||$('nav').hidden)return;if(pos<pages().length-1)page(pos+1);else if(full&&!card.film)outro();else if(full&&card.film)filmEnd()};
+/*FILM-END-FIX*/async function filmEnd(){busy=true;$('nav').hidden=true;document.querySelectorAll('video').forEach(v=>v.pause());const c=$('scene').lastElementChild;if(c){c._cineStop&&c._cineStop();try{await run(c,[{opacity:1},{opacity:0}],900)}catch(e){}}busy=false;home()}
 const prev=()=>{if(!busy&&!$('nav').hidden)page(pos-1)};
 $('next').onclick=next;$('prev').onclick=prev;
 $('home2').onclick=home;$('replay').onclick=()=>admin?intro():startRun();
