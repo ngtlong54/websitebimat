@@ -567,7 +567,7 @@ function page(i,dir,unfold){if(!unfold)window.sfx&&sfx('swish');const n=pages().
  c.classList.add('shine');
  if(old){old.querySelectorAll('video').forEach(v=>v.pause());old.style.pointerEvents='none';old._cineStop?old._cineStop():old._typeSkip&&old._typeSkip();
   const isCard=old.classList.contains('card');
-  old.animate(isCard?[{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-dir*70}px) rotateY(${dir*14}deg) scale(.94)`}]:[{opacity:1},{opacity:0}],
+  old.animate(isCard?[{opacity:1,transform:'none'},{opacity:0}]:[{opacity:1},{opacity:0}],
    {duration:(isCard?380:600)*speed,easing:'ease-in',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove())}
  {const de=document.documentElement,L=pages().length-1;de.dataset.slide=pos==0?'first':pos==L?'last':String((pos-1)%6);}/*SLIDE-COLORS*/if(card.film){document.documentElement.dataset.film='1';c.classList.remove('shine');
   if(old)old.remove();sc.append(c);autoplay(c);cineStart(c,pages()[pos],{delay:0});
@@ -577,7 +577,7 @@ function page(i,dir,unfold){if(!unfold)window.sfx&&sfx('swish');const n=pages().
  sc.append(c);autoplay(c);typeCard(c,(unfold?700:230)*speed);cineStart(c,pages()[pos],{delay:unfold?.9:.45});
  if(unfold){c.style.transformOrigin='50% 0';
   c.animate([{transform:'rotateX(-88deg)',opacity:0},{opacity:1,offset:.15},{transform:'none',opacity:1}],{duration:900*speed,easing:'cubic-bezier(.2,.8,.2,1)'})}
- else c.animate([{opacity:0,transform:`translateX(${dir*80}px) rotateY(${-dir*16}deg) scale(.94)`},{opacity:1,transform:'none'}],{duration:550*speed,easing:'cubic-bezier(.2,.8,.2,1)'});
+ else c.animate([{opacity:0},{opacity:1}],{duration:550*speed,easing:'cubic-bezier(.2,.8,.2,1)'});
  (c.classList.contains('cine')?[]:[...c.children]).forEach((ch,k)=>ch.animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],
   {duration:520*speed,delay:((unfold?650:180)+k*120)*speed,easing:'ease-out',fill:'backwards'}));
  $('nav').hidden=false;$('count').textContent=(pos+1)+' / '+n;
@@ -1139,7 +1139,7 @@ addEventListener('pointermove',e=>{
  if(FINE){glow.style.opacity=1;glow.style.transform='translate3d('+e.clientX+'px,'+e.clientY+'px,0)'}
  if(Math.hypot(e.clientX-lx,e.clientY-ly)>16){lx=e.clientX;ly=e.clientY;
   add({t:'spark',x:e.clientX+rnd(-4,4),y:e.clientY+rnd(-4,4),vx:rnd(-.4,.4),vy:rnd(.2,.8),g:.02,s:rnd(3,6),max:rnd(28,46),c:pick(GOLD.concat(PINK))})}
- tilt(e)},{passive:true});
+ },{passive:true});
 document.documentElement.addEventListener('mouseleave',()=>{glow.style.opacity=0;untilt()});
 addEventListener('pointerup',e=>{if(e.pointerType!='mouse')untilt()});
 
@@ -1589,15 +1589,7 @@ html:not([data-film]) #nav button:active,html:not([data-film]) #home .bar button
 @keyframes bd-bob{from{transform:translateY(0) rotate(-8deg)}to{transform:translateY(-6px) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){html:not([data-film]) .card::before,html:not([data-film]) .card::after{animation:none}}
 </style>
-<script>/*BDAY-JS*/
-/* thiệp nảy vào kiểu "pop" thay cho lật trang */
-new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>{
- if(n.nodeType!=1||!n.classList.contains('card')||document.documentElement.dataset.film)return;
- if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- n.animate([{transform:'scale(.7) rotate(-4deg)'},{transform:'scale(1.05) rotate(1.5deg)',offset:.6},{transform:'none'}],
-  {duration:650,easing:'cubic-bezier(.34,1.56,.64,1)',composite:'add'})})))
- .observe(document.getElementById('scene'),{childList:true});
-</script>
+
 <style>/*SLIDE-COLORS-CSS*/
 @property --c1{syntax:'<color>';inherits:true;initial-value:#000}
 @property --c2{syntax:'<color>';inherits:true;initial-value:#000}
@@ -1673,6 +1665,104 @@ window.bgm={start(url,vol){this.stop(true);btn.hidden=false;if(!url)return;
 function fade(a,to,ms,done){clearInterval(fadeT);const from=a.volume,t0=performance.now();
  fadeT=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);a.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k>=1){clearInterval(fadeT);done&&done()}},40)}
 btn.onclick=e=>{e.stopPropagation();muted=!muted;btn.textContent=muted?'🔇':'🔊';if(au)au.muted=muted};
+})();
+</script>
+<!--PHIM-V1-->
+<style>
+/* ===== PHIM-V1: chỉ tác động khi đang xem ===== */
+html.cn-on.cn-on{--bar:clamp(54px,9vh,84px);
+ --cw:min(96vw,1280px,calc((100dvh - var(--bar)*2 - 16px)*16/9));--ch:calc(var(--cw)*9/16);--mx-ch:var(--ch)}
+html.cn-on.cn-on[data-run]{--bar:clamp(26px,9vh,84px)}
+html.cn-on.cn-on[data-ratio="9:16"]{--cw:min(96vw,calc((100dvh - var(--bar)*2 - 16px)*9/16));--ch:calc(var(--cw)*16/9)}
+html.cn-on.cn-on.cn-on,html.cn-on.cn-on.cn-on body{background:#050403!important;color:#efe6d2}
+html.cn-on.cn-on.cn-on body::before{display:none!important}
+html.cn-on #fxtop,html.cn-on #fxbg,html.cn-on #mx-fx,html.cn-on #mx-glow,html.cn-on #mx-aurora{display:none!important}
+html.cn-on #scene::before{display:none}
+html.cn-card #title{display:none!important}
+html.cn-card body #app{padding:0!important;min-height:100dvh;justify-content:center}
+
+/* khung hình */
+html.cn-on.cn-on.cn-on body #scene .card{animation:none!important;rotate:none!important;border:0!important;border-radius:2px!important;
+ background:#000!important;color:#efe6d2!important;box-shadow:0 30px 90px #000!important}
+html.cn-on.cn-on.cn-on body #scene .card.cine{padding:0!important}
+html.cn-on.cn-on.cn-on body #scene .card::before,
+html.cn-on.cn-on.cn-on body #scene .card::after{display:none!important}
+
+/* ảnh: màu phim ấm, đẩy máy chậm */
+html.cn-on.cn-on.cn-on body #scene .card img,
+html.cn-on.cn-on.cn-on body #scene .card video{border:0!important;border-radius:2px!important;box-shadow:none!important;rotate:none!important;
+ -webkit-mask-image:none!important;mask-image:none!important;filter:sepia(.18) saturate(.92) contrast(1.06)}
+html.cn-on body #scene .cx-media img{animation:cn-push 14s ease-out both}
+@keyframes cn-push{from{scale:1}to{scale:1.06}}
+
+/* chữ: tiêu đề kiểu tựa phim, lời nhắn kiểu phụ đề */
+html.cn-on.cn-on.cn-on body #scene .cx .cxt{background:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;
+ font-family:'Be Vietnam Pro',system-ui,sans-serif!important;font-weight:400!important;color:#fffaf0!important;-webkit-text-fill-color:#fffaf0;
+ -webkit-text-stroke:0;text-shadow:0 1px 2px #000,0 0 8px #000,0 0 18px #000!important}
+html.cn-on.cn-on.cn-on body #scene .cx-head .cxt{font-family:'Playfair Display',Georgia,serif!important;font-weight:700!important;
+ color:#f3dca2!important;-webkit-text-fill-color:#f3dca2;letter-spacing:.12em!important}
+html.cn-on.cn-on.cn-on body #scene .cx-date .cxt{background:none!important;font-style:italic;letter-spacing:.3em!important;opacity:.85}
+
+/* thiệp lúc gấp lại ở đoạn kết */
+html.cn-on.cn-on.cn-on body #scene .fold .card h2{font-family:'Playfair Display',Georgia,serif!important;color:#f3dca2!important;
+ -webkit-text-fill-color:#f3dca2;text-shadow:none;background:none!important;animation:none}
+html.cn-on.cn-on.cn-on body #scene .fold .card p{color:#efe6d2!important}
+html.cn-on.cn-on body #scene .fold .rear{background:#14110d!important}
+
+/* thanh điều khiển nằm trong dải đen dưới, tự mờ khi không dùng */
+html.cn-card body #show #nav{position:fixed;left:0;right:0;bottom:0;z-index:60;margin:0;height:var(--bar);
+ display:flex;flex-wrap:nowrap;justify-content:safe center;align-items:center;gap:8px;overflow-x:auto;
+ padding:0 12px env(safe-area-inset-bottom,0px);background:none;transition:opacity .6s}
+html.cn-card.cn-idle body #show #nav{opacity:.12}
+html.cn-on body #show #nav button{flex:0 0 auto;font:400 14px 'Be Vietnam Pro',system-ui,sans-serif!important;
+ background:transparent!important;color:#efe6d2!important;border:1px solid #ffffff2e!important;border-radius:99px!important;box-shadow:none!important}
+html.cn-on body #show #nav #auto.on{border-color:#c9a24a!important;color:#f3dca2!important}
+
+/* lớp phủ điện ảnh */
+#cn-ov{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;display:none}
+html.cn-on #cn-ov{display:block}
+#cn-ov>*{position:absolute}
+#cn-ov .vig{inset:0;background:radial-gradient(ellipse at center,transparent 55%,#000c 100%)}
+#cn-ov .grain{inset:-100px;opacity:.09;animation:cn-grain .8s steps(8) infinite;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes cn-grain{0%{translate:0 0}25%{translate:-40px 30px}50%{translate:25px -45px}75%{translate:-30px -20px}100%{translate:0 0}}
+#cn-ov .black{inset:0;background:#000;opacity:0}
+#cn-ov .bar-t,#cn-ov .bar-b{left:0;right:0;height:var(--bar);background:#000}
+#cn-ov .bar-t{top:0}#cn-ov .bar-b{bottom:0}
+#cn-ov .chap{left:0;right:0;top:0;height:var(--bar);display:grid;place-items:center;color:#c9a24a;
+ font:400 12px 'Be Vietnam Pro',system-ui,sans-serif;letter-spacing:.45em;text-transform:uppercase}
+#cn-ov .reel{left:0;top:var(--bar);height:1px;width:0;background:#c9a24a88;transition:width .8s ease}
+html:not(.cn-card) #cn-ov .chap,html:not(.cn-card) #cn-ov .reel{visibility:hidden}
+@media (prefers-reduced-motion:reduce){#cn-ov .grain,html.cn-on body #scene .cx-media img{animation:none!important}}
+</style>
+<script>
+/* PHIM-V1: chuyển cảnh qua màn đen + số cảnh */
+(()=>{
+const $=id=>document.getElementById(id),de=document.documentElement;
+const show=$('show'),scene=$('scene'),count=$('count');
+if(!show||!scene||!count)return;
+const ov=document.createElement('div');ov.id='cn-ov';ov.setAttribute('aria-hidden','true');
+ov.innerHTML='<div class="vig"></div><div class="grain"></div><div class="black"></div><div class="bar-t"></div><div class="bar-b"></div><div class="chap"></div><div class="reel"></div>';
+document.body.append(ov);
+const q=s=>ov.querySelector(s),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function sync(){const on=!show.hidden&&!$('app').hidden;
+ de.classList.toggle('cn-on',on);
+ de.classList.toggle('cn-card',on&&!!scene.querySelector('.card'))}
+function cut(){
+ const m=/(\d+)\s*\/\s*(\d+)/.exec(count.textContent);if(!m)return;
+ const i=+m[1],n=+m[2];
+ q('.chap').textContent=i==1?'Mở đầu':i==n?'Cảnh cuối':'Cảnh '+String(i).padStart(2,'0');
+ q('.reel').style.width=(i/n*100)+'%';
+ if(!still){q('.black').animate([{opacity:1},{opacity:0}],{duration:1100,easing:'ease-in'});
+  q('.chap').animate([{opacity:0},{opacity:1}],{duration:1600})}}
+new MutationObserver(sync).observe(show,{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(sync).observe($('app'),{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(list=>{sync();
+ if(list.some(m=>[...m.addedNodes].some(x=>x.classList&&x.classList.contains('card'))))cut()}
+).observe(scene,{childList:true});
+let t;const wake=()=>{de.classList.remove('cn-idle');clearTimeout(t);t=setTimeout(()=>de.classList.add('cn-idle'),3000)};
+for(const e of ['pointermove','pointerdown','keydown','focusin'])addEventListener(e,wake,{passive:true});
+wake();sync();
 })();
 </script>
 </body></html>
