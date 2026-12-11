@@ -1053,7 +1053,7 @@ let W=0,H=0,dpr=1;
 const fit=()=>{dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr|0;cv.height=H*dpr|0};
 fit();addEventListener('resize',fit);
 
-const PINK=['#ff6b9a','#ff8fb8','#e64980','#ff8787','#ffa8c5'];
+const PINK=['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#4dabf7','#9775fa','#f783ac'];/*BDAY-THEME*/
 const GOLD=['#ffd43b','#fff3bf','#ffa94d','#ffffff'];
 const MIX=[...PINK,...GOLD,'#74c0fc','#b197fc'];
 const CAP=innerWidth<640?170:340;
@@ -1065,7 +1065,7 @@ function heart(c,x,y,s){c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,d
 function star(c,r){c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,d=i%2?r*.26:r;c.lineTo(Math.cos(a)*d,Math.sin(a)*d)}c.closePath();c.fill()}
 
 function burst(x,y,n,o={}){for(let i=0;i<n;i++){const a=rnd(0,6.283),v=rnd(1,o.p||5);
- add({t:Math.random()<(o.h??.5)?'heart':'spark',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,g:.07,drag:.97,
+ add({t:Math.random()<(o.h??.65)?'heart':'spark',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,g:.07,drag:.97,
   s:rnd(4,9),max:rnd(40,80),c:pick(MIX),rot:rnd(-.5,.5),vr:rnd(-.05,.05)})}}
 function rain(n){for(let i=0;i<n;i++)setTimeout(()=>add({t:'heart',x:rnd(0,W),y:-20,vy:rnd(1.8,3.6),g:.012,
  s:rnd(6,15),max:rnd(220,320),c:pick(PINK),sw:rnd(.4,1.1),a:.85,rot:rnd(-.4,.4),vr:rnd(-.02,.02)}),i*60)}
@@ -1076,8 +1076,8 @@ function loop(t){requestAnimationFrame(loop);
  const ms=dt*16.67;
  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  /* sao bay lơ lửng */
- heartT-=ms;if(heartT<=0){heartT=rnd(450,1000);
-  add({t:'heart',x:rnd(0,W),y:H+20,vy:-rnd(.5,1.3),s:rnd(5,12),max:rnd(280,440),c:pick(PINK),sw:rnd(.3,.9),a:.45,rot:rnd(-.3,.3)})}
+ heartT-=ms;if(heartT<=0){heartT=rnd(1100,2200);
+  add({t:'heart',x:rnd(0,W),y:H+40,vy:-rnd(.7,1.4),s:rnd(12,20),max:rnd(420,620),c:pick(PINK),sw:rnd(.3,.9),a:.7,rot:0})}
  /* sao băng */
  shootT-=ms;if(shootT<=0){shootT=rnd(4500,9500);
   add({t:'shoot',x:rnd(W*.35,W),y:rnd(0,H*.3),vx:-rnd(9,14),vy:rnd(4,7),max:55,s:rnd(70,120)})}
@@ -1097,7 +1097,7 @@ function loop(t){requestAnimationFrame(loop);
    const gr=g.createLinearGradient(p.x,p.y,gx,gy);gr.addColorStop(0,'#fff');gr.addColorStop(.3,'#ffc233');gr.addColorStop(1,'#ffc23300');
    g.strokeStyle=gr;g.lineWidth=2.4;g.lineCap='round';g.beginPath();g.moveTo(p.x,p.y);g.lineTo(gx,gy);g.stroke();continue}
   g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.fillStyle=p.c;
-  if(p.t=='heart')heart(g,0,-p.s*.5,p.s);
+  if(p.t=='heart'){if(p.vy<0){const r=p.s*1.1;g.rotate(-p.rot);g.beginPath();g.ellipse(0,0,r*.82,r,0,0,6.283);g.fill();g.beginPath();g.moveTo(-2,r);g.lineTo(2,r);g.lineTo(0,r+4);g.fill();g.strokeStyle='#ffffff99';g.lineWidth=1;g.beginPath();g.moveTo(0,r+4);g.quadraticCurveTo(4,r*2,0,r*3);g.stroke();g.fillStyle='#ffffff66';g.beginPath();g.ellipse(-r*.3,-r*.35,r*.18,r*.3,-.5,0,6.283);g.fill()}else{g.scale(1,Math.cos(p.life/6+p.ph));g.fillRect(-p.s*.5,-p.s*.25,p.s,p.s*.5)}}
   else{const k=.75+.25*Math.sin(p.life/3+p.ph);
    g.globalAlpha=Math.max(0,al*.22);g.beginPath();g.arc(0,0,p.s*1.9*k,0,6.283);g.fill();
    g.globalAlpha=Math.max(0,al);star(g,p.s*k)}
@@ -1550,4 +1550,36 @@ html body:has(.cxe) #savebar{display:none}
  padding:16px;background:#17120c;color:#f5e9d0;border:1px solid #b98f3a;border-radius:14px}
 #datebox input,#datebox button{width:100%;min-height:44px;color:#f5e9d0;background:#080706;border:1px solid #b98f3a;color-scheme:dark}
 </style>
+<style>/*BDAY-CSS*/
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700&display=swap');
+html:not([data-film]) body{background:radial-gradient(circle at 20% 10%,#fff4d6,transparent 40%),radial-gradient(circle at 85% 90%,#d8f5ff,transparent 45%),#fff9ef!important}
+html:not([data-film]) #title{font-family:'Baloo 2',cursive;font-weight:800;background:linear-gradient(90deg,#ff6b6b,#ffa94d,#ffd43b,#69db7c,#4dabf7,#9775fa,#ff6b6b);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #fff)}
+html:not([data-film]) .card{position:relative;background:#fff!important;color:#343a40;border:0!important;border-radius:22px;padding:46px 22px 20px!important;font-family:'Nunito',system-ui,sans-serif;
+ box-shadow:0 0 0 6px #fff,0 0 0 10px #ffd43b,0 22px 44px #f0883e33!important;
+ background-image:radial-gradient(#ffd43b55 2px,transparent 2.5px),radial-gradient(#4dabf744 2px,transparent 2.5px)!important;background-size:28px 28px!important;background-position:0 0,14px 14px!important}
+html:not([data-film]) .card::before{content:'';position:absolute;left:0;right:0;top:0;height:30px;
+ background:conic-gradient(from 135deg at 50% 0,var(--b,#ff6b6b) 90deg,transparent 0) 0 0/36px 30px;
+ -webkit-mask:linear-gradient(#000,#000);filter:drop-shadow(0 2px 0 #0001);animation:bd-flag 2.4s ease-in-out infinite alternate}
+html:not([data-film]) .card::after{content:'🎉';position:absolute;right:14px;bottom:10px;font-size:28px;animation:bd-bob 1.8s ease-in-out infinite alternate}
+html:not([data-film]) .card h2{font-family:'Baloo 2',cursive!important;font-weight:800;font-size:clamp(24px,5vw,32px)!important;line-height:1.15;color:#ff6b6b!important;text-align:center;text-shadow:2px 2px 0 #ffe066}
+html:not([data-film]) .card .date{align-self:center;background:#4dabf7;color:#fff;font-weight:700;border-radius:99px;padding:3px 14px;font-size:14px}
+html:not([data-film]) .card p{font-size:17px;line-height:1.6;text-align:center;color:#495057}
+html:not([data-film]) .card img,html:not([data-film]) .card video{border-radius:14px;border:5px solid #fff;box-shadow:0 6px 18px #0002;rotate:-2deg;transition:rotate .3s}
+html:not([data-film]) .card:hover img,html:not([data-film]) .card:hover video{rotate:1deg}
+html:not([data-film]) #scene .card:nth-child(3n+1){--b:#ff6b6b}html:not([data-film]) #scene .card:nth-child(3n+2){--b:#4dabf7}html:not([data-film]) #scene .card:nth-child(3n){--b:#69db7c}
+html:not([data-film]) #nav button,html:not([data-film]) #home .bar button{font-family:'Baloo 2',cursive;font-weight:600;border-radius:99px;border:0;background:#ffd43b;color:#5c3c00;box-shadow:0 4px 0 #f59f00;transition:transform .15s}
+html:not([data-film]) #nav button:active,html:not([data-film]) #home .bar button:active{transform:translateY(3px);box-shadow:0 1px 0 #f59f00}
+@keyframes bd-flag{to{background-position:18px 0}}
+@keyframes bd-bob{from{transform:translateY(0) rotate(-8deg)}to{transform:translateY(-6px) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){html:not([data-film]) .card::before,html:not([data-film]) .card::after{animation:none}}
+</style>
+<script>/*BDAY-JS*/
+/* thiệp nảy vào kiểu "pop" thay cho lật trang */
+new MutationObserver(m=>m.forEach(r=>r.addedNodes.forEach(n=>{
+ if(n.nodeType!=1||!n.classList.contains('card')||document.documentElement.dataset.film)return;
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ n.animate([{transform:'scale(.7) rotate(-4deg)'},{transform:'scale(1.05) rotate(1.5deg)',offset:.6},{transform:'none'}],
+  {duration:650,easing:'cubic-bezier(.34,1.56,.64,1)',composite:'add'})})))
+ .observe(document.getElementById('scene'),{childList:true});
+</script>
 </body></html>
