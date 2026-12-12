@@ -1794,4 +1794,17 @@ for(const e of ['pointermove','pointerdown','keydown','focusin'])addEventListene
 wake();sync();
 })();
 </script>
+<style>/*FIX-TITLE-BAR-V1*/
+/* màn phong thư: nội dung nằm gọn giữa hai dải đen */
+html.cn-on.cn-on:not(.cn-card) body #app{
+ box-sizing:border-box;height:100dvh;min-height:0!important;
+ display:flex;flex-direction:column;justify-content:flex-start;
+ padding:calc(var(--bar) + 8px) 12px!important}
+html.cn-on.cn-on:not(.cn-card) body #title{
+ display:block!important;flex:none;margin:8px 0;line-height:1.4}
+html.cn-on.cn-on:not(.cn-card) body #show{
+ flex:1;min-height:0;display:flex;flex-direction:column}
+html.cn-on.cn-on:not(.cn-card) body #scene{
+ flex:1;min-height:0!important}
+</style>
 </body></html>
