@@ -710,7 +710,7 @@ function vdLock(c){const b=$('next');if(!c.isConnected||c!==$('scene').lastEleme
 function vdSetup(c,items,done){
  const vids=items.map(x=>x.n.querySelector('video')).filter(Boolean);
  c._wait=()=>vids.some(v=>!v._done);
- for(const v of vids){v.loop=false;v.controls=true;v.preload='auto';
+ for(const v of vids){v.loop=false;v.controls=false;v.preload='auto';v.playsInline=true;v.onclick=()=>{v.muted=false;if(v.paused&&!v.ended)vdPlay(v)};
   let last=-1,stuck=0;
   const end=()=>{if(v._done)return;v._done=true;clearInterval(w);vdLock(c);done()};
   v.addEventListener('ended',end);v.addEventListener('error',end);
@@ -747,7 +747,7 @@ $('home2').onclick=home;$('replay').onclick=()=>admin?intro():startRun();
 function startRun(){const de=document.documentElement;de.dataset.run='1';auto=true;intro();
  setTitle('title');
  const mq=q=>matchMedia(q).matches;
- const ready=()=>!(mq('(pointer:coarse)')&&mq('(orientation:portrait)')&&!de.hasAttribute('data-portrait-ok'));
+ const ready=()=>!!window.sndOk&&!(mq('(pointer:coarse)')&&mq('(orientation:portrait)')&&!de.hasAttribute('data-portrait-ok'));
  const go=()=>{const b=document.querySelector('.env');
   if(!b||$('show').hidden||!de.dataset.run)return;
   if(!ready())return setTimeout(go,400);
@@ -1847,4 +1847,52 @@ html.cn-on.cn-on:not(.cn-card) body #show{
 html.cn-on.cn-on:not(.cn-card) body #scene{
  flex:1;min-height:0!important}
 </style>
+<style>
+/* z-index thấp hơn #rotate-ov (400): yêu cầu xoay ngang hiện trước */
+#snd-ov{position:fixed;inset:0;z-index:390;background:#000;color:#f2e9d8;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px}
+#snd-ov[hidden]{display:none}
+#snd-ov span{font-size:56px}
+#snd-ov p{font-size:18px;margin:14px 0}
+#snd-ov button{min-height:48px;padding:10px 24px;border:0;border-radius:99px;background:#ffd43b;color:#222;font-size:17px;font-weight:700;cursor:pointer}
+</style>
+<script>/*FIX-SOUND-V1*/
+(()=>{
+const show=document.getElementById('show'),app=document.getElementById('app');
+if(!show||!app)return;
+const ov=document.createElement('div');ov.id='snd-ov';ov.hidden=true;
+ov.innerHTML='<span>🔊</span><p>Bật âm thanh và tăng âm lượng để xem trọn vẹn nhé</p><button type="button">Mình đã bật, bắt đầu</button>';
+document.body.append(ov);
+const sync=()=>{ov.hidden=!!window.sndOk||show.hidden||app.hidden};
+ov.querySelector('button').onclick=()=>{window.sndOk=true;sync()};
+for(const n of [show,app])new MutationObserver(sync).observe(n,{attributes:true,attributeFilter:['hidden']});
+sync();
+})();
+</script>
+<style>
+html.vfull.vfull.vfull{--bar:0px}
+html.vfull.vfull body #title,html.vfull.vfull body #msg,html.vfull.vfull #cn-ov>:not(.black){display:none!important}
+/* bỏ transform ở các lớp cha để video bám theo cả màn hình */
+html.vfull.vfull body #app,html.vfull.vfull body #show,html.vfull.vfull body #scene,html.vfull.vfull body #scene .card{
+ transform:none!important;translate:none!important;rotate:none!important;scale:none!important;
+ perspective:none!important;filter:none!important;will-change:auto!important;container-type:normal!important}
+html.vfull.vfull body #scene .cx:has(video){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ transform:none!important;translate:none!important;scale:none!important;filter:none!important;will-change:auto!important;margin:0!important;z-index:30}
+html.vfull.vfull.vfull body #scene .cx video{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ margin:0!important;border:0!important;border-radius:0!important;background:#000;object-fit:contain!important}
+html.vfull.vfull body #show #nav{position:fixed;left:0;right:0;bottom:0;z-index:60}
+html.vfull.vfull.cn-idle body #show #nav{opacity:.12}
+</style>
+<script>/*FIX-FULLVIDEO-V1*/
+(()=>{
+const show=document.getElementById('show'),scene=document.getElementById('scene');
+if(!show||!scene)return;
+const sync=()=>{const c=scene.lastElementChild;
+ const full=!show.hidden&&!!c&&c.classList.contains('cine')&&!!c.querySelector('video')&&!c.querySelector('img')
+  &&![...c.querySelectorAll('.cxt')].some(n=>n.textContent.trim());
+ document.documentElement.classList.toggle('vfull',full)};
+new MutationObserver(sync).observe(scene,{childList:true});
+new MutationObserver(sync).observe(show,{attributes:true,attributeFilter:['hidden']});
+sync();
+})();
+</script>
 </body></html>
