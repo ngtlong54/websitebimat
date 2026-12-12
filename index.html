@@ -426,7 +426,7 @@ function zoomEditor(p,it,set,upd,panel){
 
 function cineIn(n,it,p,D,jobs){const a=it.a||'fade';
  const v=n.querySelector('video');
- if(v){try{v.currentTime=0}catch(x){}if(v.loop)v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}
+ if(v){try{v.currentTime=0}catch(x){}vdPlay(v)}
  if(it.kind=='text'&&a=='type'&&!reduce){n.style.opacity=1;const j=typer(n.firstChild);jobs.push(j);j.run();return}
  n.animate(cineKF(a=='type'?'fade':a),{duration:(a=='kenburns'?1000:850)*speed,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
  if(it.k=='media'&&Array.isArray(it.zsteps)){if(it.zsteps.length&&a!='kenburns'&&n.firstChild&&!reduce)zoomPlay(n,it)}
@@ -442,12 +442,15 @@ function cineOut(n){const v=n.querySelector('video');v&&v.pause();
 
 function cineStart(c,p,o={}){const items=c._items||[],timers=[],jobs=[],dl=o.delay||0,D=cineDur(p);let dead=false;
  const T=(f,s)=>{timers.push(setTimeout(()=>{if(!dead&&c.isConnected)f()},Math.max(0,s+dl)*1000*speed))};
- for(const{it,n}of items){T(()=>cineIn(n,it,p,D,jobs),it.s||0);if(it.e>0)T(()=>cineOut(n),it.e)}
+ let up=false,fired=false;
+ const done=()=>{if(!up||fired||!c.isConnected||c._stopped||(c._wait&&c._wait()))return;fired=true;c._ended=true;if(o.onEnd)o.onEnd();else if(auto)next()};
+ if(!o.onEnd)vdSetup(c,items,done);
+ for(const{it,n}of items){T(()=>cineIn(n,it,p,D,jobs),it.s||0);if(it.e>0&&!n.querySelector('video'))T(()=>cineOut(n),it.e)}
  /* bỏ qua: hiện ngay trạng thái cuối (khi bấm vào thiệp) */
  c._typeSkip=()=>{dead=true;timers.forEach(clearTimeout);jobs.forEach(j=>j.finish());
   for(const{it,n}of items){n.getAnimations().forEach(x=>x.cancel());n.style.opacity=it.e>0?0:1;
-   const v=n.querySelector('video');if(v){if(it.e>0)v.pause();else if(v.loop)v.play().catch(()=>{})}}};
- const end=setTimeout(()=>{if(!c.isConnected||c._stopped)return;c._ended=true;if(o.onEnd)o.onEnd();else if(auto)next()},(D+dl)*1000*speed);
+   const v=n.querySelector('video');if(v){n.style.opacity=1;if(!c._stopped&&!v._done)vdPlay(v)}}};
+ const end=setTimeout(()=>{up=true;done()},(D+dl)*1000*speed);
  c._cineStop=()=>{c._stopped=true;clearTimeout(end);c._typeSkip()};
  c.addEventListener('click',e=>{if(!e.target.closest('video'))c._typeSkip()})}
 
@@ -566,7 +569,7 @@ function cineEditor(p){
  document.body.append(ov);{const f0=cineItems(p).find(x=>x.k=='media')||cineItems(p)[0];if(f0)sel=f0.k}upd();panel()}
 
 /* ---- Chuyển trang thiệp ---- */
-function page(i,dir,unfold){const n=pages().length,from=pos;pos=Math.max(0,Math.min(n-1,i));{const p=pages()[pos];window.slideSnd&&slideSnd(src(p.sound),p.soundVol??1)}
+function page(i,dir,unfold){const n=pages().length,from=pos;pos=Math.max(0,Math.min(n-1,i));setTimeout(vdPreload,800);{const p=pages()[pos];window.slideSnd&&slideSnd(src(p.sound),p.soundVol??1)}
  if(dir===undefined)dir=pos>=from?1:-1;
  const sc=$('scene'),old=sc.lastElementChild,c=cardEl(pages()[pos],true);
  c.classList.add('shine');
@@ -698,9 +701,46 @@ async function outro(){window.slideSnd&&slideSnd();busy=true;$('nav').hidden=tru
  await run(box,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(30px) scale(.95)'}],500,200);
  busy=false;home()}
 
-const next=()=>{if(busy||$('nav').hidden)return;if(pos<pages().length-1)page(pos+1);else if(full)outro()};
+/*FIX-VIDEO-V1*/
+const vdWaiting=()=>{const c=$('scene').lastElementChild;return !!(c&&c._wait&&c._wait())};
+/* khóa nút Sau khi video chưa xong */
+function vdLock(c){const b=$('next');if(!c.isConnected||c!==$('scene').lastElementChild)return;
+ if(c._wait()){if(c._off===undefined)c._off=b.disabled;b.disabled=true}
+ else if(c._off!==undefined){b.disabled=c._off;c._off=undefined}}
+function vdSetup(c,items,done){
+ const vids=items.map(x=>x.n.querySelector('video')).filter(Boolean);
+ c._wait=()=>vids.some(v=>!v._done);
+ for(const v of vids){v.loop=false;v.controls=true;v.preload='auto';
+  let last=-1,stuck=0;
+  const end=()=>{if(v._done)return;v._done=true;clearInterval(w);vdLock(c);done()};
+  v.addEventListener('ended',end);v.addEventListener('error',end);
+  /* link hỏng hoặc mạng đứng quá 20 giây thì không giữ người xem mãi */
+  const w=setInterval(()=>{if(!c.isConnected||c._stopped)return clearInterval(w);
+   if(v.error||v.networkState==3)return end();
+   stuck=!v.paused&&v.currentTime==last?stuck+1:0;last=v.currentTime;if(stuck>=20)end()},1000)}
+ setTimeout(()=>vdLock(c),0)}
+const vdPlay=v=>v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});
+/* tải trước video của cảnh kế để không bị khựng */
+let vdAhead=null;
+function vdPreload(){const p=pages()[pos+1];if(!p||p.type!='video'||!p.media)return;
+ const u=src(p.media);if(vdAhead&&vdAhead.dataset.u===u)return;
+ vdAhead=el('video',{preload:'auto',muted:true,src:u});vdAhead.dataset.u=u}
+/* mờ dần cảnh cũ (cả hình lẫn tiếng) rồi mới đổi cảnh */
+let vdMoving=false;
+async function vdGo(i){if(vdMoving||i<0||i>=pages().length)return;vdMoving=true;
+ const sc=$('scene'),old=sc.lastElementChild,ms=reduce?0:500;
+ const vids=[...sc.querySelectorAll('video')],t0=performance.now(),vol=vids.map(v=>v.volume);
+ const t=setInterval(()=>{const k=Math.max(0,1-(performance.now()-t0)/(ms||1));vids.forEach((v,j)=>v.volume=vol[j]*k)},30);
+ const a=sc.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.03)'}],{duration:ms,easing:'ease-in-out',fill:'forwards'});
+ try{await a.finished}catch(e){}
+ clearInterval(t);
+ if(!$('show').hidden&&!$('nav').hidden&&sc.lastElementChild===old){page(i);
+  while(sc.children.length>1)sc.firstElementChild.remove();
+  sc.animate([{opacity:0},{opacity:1}],{duration:ms,easing:'ease-out'})}
+ a.cancel();vdMoving=false}
+const next=()=>{if(busy||vdMoving||$('nav').hidden||vdWaiting())return;if(pos<pages().length-1)vdGo(pos+1);else if(full)outro()};
 /*FILM-END-FIX*/async function filmEnd(){busy=true;$('nav').hidden=true;document.querySelectorAll('video').forEach(v=>v.pause());const c=$('scene').lastElementChild;if(c){c._cineStop&&c._cineStop();try{await run(c,[{opacity:1},{opacity:0}],900)}catch(e){}}busy=false;home()}
-const prev=()=>{if(!busy&&!$('nav').hidden)page(pos-1)};
+const prev=()=>{if(!busy&&!$('nav').hidden)vdGo(pos-1)};
 $('next').onclick=next;$('prev').onclick=prev;
 $('home2').onclick=home;$('replay').onclick=()=>admin?intro():startRun();
 /*AUTORUN-V1*/
